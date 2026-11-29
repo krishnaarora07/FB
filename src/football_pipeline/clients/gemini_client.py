@@ -59,7 +59,7 @@ class GeminiTopicClient:
 
         client = genai.Client(api_key=api_key)
         # Use best available model; falls back through verified chain on quota/errors
-        model_name = getattr(self.settings, "gemini_model", None) or "gemini-2.5-pro"
+        model_name = getattr(self.settings, "gemini_model", None) or "gemini-3.8-flash"
 
         history_path = Path("topic_history.json")
         history = []
@@ -115,14 +115,14 @@ class GeminiTopicClient:
 
         base_prompt = self._build_prompt(videos, history, analytics_str, trends, news, target_length, hook_pressure, search_terms, viral_seeds)
 
-        # Free-tier Gemini models — ordered best quality → most quota available (July 2026)
-        # Pro models (gemini-3.1-pro, gemini-2.5-pro) are PAID tier only — excluded.
-        # Deprecated (removed): gemini-2.0-flash, gemini-2.0-flash-lite (June 2026)
+        # Free-tier Gemini models — ordered best quality → most quota (Nov 2026)
+        # Deprecated & removed: gemini-2.5-pro, gemini-2.5-flash, gemini-2.5-flash-lite
+        #   (all auto-routed by Google to older models as of Oct 2026)
+        # Paid only: gemini-4-carbon, gemini-4-neon, gemini-4-hydrogen
         fallback_chain = [
-            "gemini-3.5-flash",      # Best free-tier quality — agentic, 1M context, GA May 2026
-            "gemini-2.5-flash",      # Proven workhorse — ~15 RPM / 1500 RPD free tier
-            "gemini-2.5-flash-lite", # Higher quota, lighter — good middle safety net
-            "gemini-3.1-flash-lite", # Ultra-low latency, highest free-tier RPM — last resort
+            "gemini-3.8-flash",      # Best free-tier quality — Nov 2026 GA
+            "gemini-3.5-flash",      # Solid workhorse — ~10 RPM / 500 RPD free tier
+            "gemini-3.5-flash-lite", # Highest free-tier quota — last resort
         ]
 
         # Ensure starting model is in the chain; if not, prepend it

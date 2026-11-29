@@ -53,6 +53,7 @@ jobs:
           cat > .env << 'ENVEOF'
           YOUTUBE_API_KEY=${{ secrets.YOUTUBE_API_KEY }}
           GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL=gemini-3.8-flash
           GIPHY_API_KEY=${{ secrets.GIPHY_API_KEY }}
           YOUTUBE_CLIENT_SECRETS_FILE=client_secret.json
           YOUTUBE_TOKEN_FILE=token.json
