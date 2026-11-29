@@ -29,7 +29,7 @@ class FishSpeechClient:
                 tf.write(ref_audio_bytes)
                 tf_path = tf.name
             
-            whisper_model = whisper.load_model("base", device="cpu")
+            whisper_model = whisper.load_model("turbo", device="cpu")
             ref_audio_data = whisper.load_audio(tf_path)
             ref_result = whisper.transcribe(whisper_model, ref_audio_data, language="en")
             ref_text = ref_result["text"].strip()
@@ -53,7 +53,7 @@ class FishSpeechClient:
         # ---------------------------------------------------------
         print("  Running Whisper AI to map perfect word-level timestamps...")
         
-        whisper_model = whisper.load_model("base", device="cpu")
+        whisper_model = whisper.load_model("turbo", device="cpu")  # Large-V3 Turbo: much better timestamp accuracy than base
         audio = whisper.load_audio(str(wav_output_path))
         
         # Transcribe the audio we just generated to get the exact start/end times
