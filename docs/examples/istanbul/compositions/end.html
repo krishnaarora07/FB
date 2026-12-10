@@ -1,0 +1,33 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),monospace;color:var(--ink);}
+.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 2.4px,rgba(10,10,16,.55) 3.2px) 0 0/9px 9px;}
+.end-date{position:absolute;left:140px;width:640px;top:320px;text-align:center;font-size:96px;font-weight:700;color:var(--accent2);line-height:1}
+.end-mq{position:absolute;left:140px;top:470px;width:640px;display:flex;justify-content:space-between}
+.end-mq i{display:block;width:34px;height:34px;border-radius:50%;background:var(--accent);opacity:.25}
+.end-t{position:absolute;left:140px;width:640px;top:600px;text-align:center;font-size:80px;font-weight:700;line-height:1.1;text-transform:uppercase}
+.end-t span{display:block}
+</style>
+<div id="root" data-composition-id="end" data-width="1080" data-height="1920">
+  <div class="clip" id="end-c1" data-start="0" data-duration="5.165"><div class="end-date led" id="end-date">25.05.2005</div></div>
+  <div class="clip" id="end-c2" data-start="0" data-duration="5.165"><div class="end-mq" id="end-mq"><i id="end-d0"></i><i id="end-d1"></i><i id="end-d2"></i><i id="end-d3"></i><i id="end-d4"></i><i id="end-d5"></i><i id="end-d6"></i><i id="end-d7"></i><i id="end-d8"></i><i id="end-d9"></i><i id="end-d10"></i><i id="end-d11"></i></div></div>
+  <div class="clip" id="end-c3" data-start="0" data-duration="5.165"><div class="end-t" id="end-t"><span id="end-l1" style="color:var(--ink)">The Miracle</span><span id="end-l2" style="color:var(--accent)">of Istanbul</span></div></div>
+</div>
+<script>
+const S = Kit.scene("end");
+const tl = gsap.timeline({ paused: true });
+const m = (S.words.find(w => /miracle/i.test(w.text)) || S.wordAt(9)).start;
+tl.fromTo("#end-date", { opacity: 0, y: -30 }, { opacity: 1, y: 0, duration: .45, ease: "power3.out" }, 0);
+tl.fromTo("#end-l1", { opacity: .15 }, { opacity: 1, duration: .3, ease: "steps(1)" }, 0);
+tl.fromTo("#end-l1", { x: -60 }, { x: 0, duration: .5, ease: "power4.out" }, m - .7);
+tl.fromTo("#end-l2", { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: .5, ease: "power4.out" }, m - .4);
+const dots = Array.from({ length: 12 }, (_, i) => "#end-d" + i);
+const beats = S.beats.length ? S.beats : [0, .6, 1.2, 1.8, 2.4, 3, 3.6, 4.2];
+beats.forEach((b, i) => {
+  tl.set(dots[(i - 1 + 12) % 12], { opacity: .25 }, b);
+  tl.set(dots[i % 12], { opacity: 1 }, b);
+});
+tl.fromTo("#end-t", { scale: 1 }, { scale: 1.05, duration: S.duration, ease: "none" }, 0);
+window.__timelines["end"] = tl;
+</script>
+</template>

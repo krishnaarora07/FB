@@ -1,0 +1,29 @@
+{
+  "title": "The Miracle of Istanbul",
+  "format": "story",
+  "youtube_title": "3-0 Down at Half-Time: The Miracle of Istanbul (2005) #shorts",
+  "youtube_description": "Liverpool trailed AC Milan 3-0 at half-time of the 2005 Champions League final, then won on penalties.",
+  "hashtags": ["football", "championsleague", "liverpool", "shorts"],
+  "style": {
+    "medium": "stadium scoreboard dot-matrix",
+    "hue": 18,
+    "scheme": "complementary",
+    "palette": {"bg": "#0a0a10", "ink": "#ffe7a3", "accent": "#ff4a3d", "accent2": "#2fd6ff", "muted": "#7a7468"},
+    "font_display": "Space Mono",
+    "font_body": "Oswald",
+    "motion": "snappy",
+    "camera": "slow push",
+    "sound_mood": "epic",
+    "bpm": 96,
+    "caption_words": 3,
+    "caption_uppercase": true
+  },
+  "scenes": [
+    {"id": "hook", "text": "Istanbul, 2005. Liverpool are *three-nil* down in the Champions League final."},
+    {"id": "halftime", "text": "At half-time, it looks *over*. Milan have scored three, and Liverpool have no answer."},
+    {"id": "comeback", "text": "Then, in just six minutes, *Gerrard*, Smicer and Alonso score. Three goals. It's three-all."},
+    {"id": "level", "text": "Extra time brings no winner. Milan keep pushing, and Dudek makes *save after save*."},
+    {"id": "shootout", "text": "In the shootout, Dudek saves from *Shevchenko*, and Liverpool win three-two on penalties."},
+    {"id": "end", "text": "The twenty-fifth of May, 2005. They call it the *Miracle of Istanbul*."}
+  ]
+}

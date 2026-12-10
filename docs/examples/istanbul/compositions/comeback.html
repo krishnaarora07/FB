@@ -1,0 +1,41 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),monospace;color:var(--ink);}
+.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 2.4px,rgba(10,10,16,.55) 3.2px) 0 0/9px 9px;}
+.comeback-h{position:absolute;left:140px;width:640px;top:300px;font-family:var(--font-body),sans-serif;font-size:46px;letter-spacing:.2em;color:var(--accent2);text-transform:uppercase}
+.comeback-score{position:absolute;left:140px;width:640px;top:370px;height:200px;font-size:180px;font-weight:700;line-height:1;text-align:center}
+.comeback-score div{position:absolute;left:0;right:0;top:0}
+.comeback-track{position:absolute;left:140px;width:640px;top:610px;height:18px;background:#23232e;border-radius:9px;overflow:hidden}
+.comeback-fill{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--accent);transform-origin:0 50%}
+.comeback-row{position:absolute;left:140px;width:640px;height:84px;display:flex;align-items:center;gap:26px;font-size:60px;font-weight:700;text-transform:uppercase}
+.comeback-min{color:var(--accent);width:150px}
+.comeback-r1{top:680px}.comeback-r2{top:780px}.comeback-r3{top:880px}
+</style>
+<div id="root" data-composition-id="comeback" data-width="1080" data-height="1920">
+  <div class="clip" id="comeback-c1" data-start="0" data-duration="5.935"><div class="comeback-h" id="comeback-h">six minutes</div></div>
+  <div class="clip" id="comeback-c2" data-start="0" data-duration="5.935"><div class="comeback-score led" id="comeback-score">
+    <div id="comeback-s0" style="color:var(--ink)">0 - 3</div><div id="comeback-s1" style="color:var(--ink)">1 - 3</div><div id="comeback-s2" style="color:var(--ink)">2 - 3</div><div id="comeback-s3" style="color:var(--accent2)">3 - 3</div></div></div>
+  <div class="clip" id="comeback-c3" data-start="0" data-duration="5.935"><div class="comeback-track"><div class="comeback-fill" id="comeback-fill"></div></div></div>
+  <div class="clip" id="comeback-c4" data-start="0" data-duration="5.935"><div class="comeback-row comeback-r1" id="comeback-g1"><span class="comeback-min">54'</span><span>Gerrard</span></div></div>
+  <div class="clip" id="comeback-c5" data-start="0" data-duration="5.935"><div class="comeback-row comeback-r2" id="comeback-g2"><span class="comeback-min">56'</span><span>Smicer</span></div></div>
+  <div class="clip" id="comeback-c6" data-start="0" data-duration="5.935"><div class="comeback-row comeback-r3" id="comeback-g3"><span class="comeback-min">60'</span><span>Alonso</span></div></div>
+</div>
+<script>
+const S = Kit.scene("comeback");
+const tl = gsap.timeline({ paused: true });
+const W = (re, d) => (S.words.find(w => re.test(w.text)) || S.wordAt(d)).start;
+const t = [W(/gerrard/i, 5), W(/smicer/i, 6), W(/alonso/i, 8)];
+tl.fromTo("#comeback-h", { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: .4, ease: "power3.out" }, 0);
+["#comeback-s1","#comeback-s2","#comeback-s3"].forEach(s => tl.set(s, { opacity: 0 }, 0));
+tl.fromTo("#comeback-s0", { opacity: 0, scale: .8 }, { opacity: 1, scale: 1, duration: .4, ease: "back.out(2)" }, 0);
+["#comeback-g1","#comeback-g2","#comeback-g3"].forEach((g, i) => {
+  tl.fromTo(g, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: .35, ease: "power4.out" }, t[i] - .15);
+  const prev = "#comeback-s" + i, next = "#comeback-s" + (i + 1);
+  tl.set(prev, { opacity: 0 }, t[i]); tl.set(next, { opacity: 1 }, t[i]);
+  tl.fromTo(next, { scale: 1.35 }, { scale: 1, duration: .45, ease: "power3.out" }, t[i]);
+  Kit.shake(tl, "#comeback-score", t[i], 12, .3, 5 + i);
+});
+tl.fromTo("#comeback-fill", { scaleX: 0 }, { scaleX: 1, duration: t[2] - t[0] + .2, ease: "none" }, t[0] - .1);
+window.__timelines["comeback"] = tl;
+</script>
+</template>

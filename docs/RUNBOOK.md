@@ -19,6 +19,7 @@ Work in a fresh directory, `W=/tmp/video-$(date +%Y%m%d-%H%M)`. Commands run fro
 python -m video_tools.cli idea --out $W/idea.json     # also pulls video_history.json from branch data/video-history; news, format_due, recent_titles, recent_styles, style_suggestions
 python -m video_tools.cli catalog                      # recipe cards (reference + fallback)
 ```
+If `news` is empty (feed hosts blocked by the network allowlist), use WebSearch and prefer well-documented stories (history, records, finished matches); skip rumours.
 Pick one story that is verifiable in the feed, not a repeat of `recent_titles`, and fits `format_due`:
 - `story`: a narrative with a turn (setup, conflict, twist, payoff).
 - `explainer`: one idea made clear with numbers, a diagram or a comparison.
@@ -92,3 +93,6 @@ python -m video_tools.cli upload --dir $W --video $W/build/final.mp4     # priva
 ```
 Finish with a short report: title, format, style (medium, hue, motion), duration, QA result, video id.
 If upload credentials are missing, stop after QA and report the file path instead.
+
+## Reference
+`docs/examples/istanbul/` is a finished bespoke run (treatment plus six hand-written scenes in a scoreboard style). Study how each scene is built for its own idea; do not reuse its look.

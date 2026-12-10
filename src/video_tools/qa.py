@@ -19,7 +19,7 @@ def probe(video: Path) -> dict:
 
 
 def black_spans(video: Path) -> list[tuple[float, float]]:
-    log = _run(["ffmpeg", "-i", str(video), "-vf", "blackdetect=d=0.25:pix_th=0.06", "-an", "-f", "null", "-"])
+    log = _run(["ffmpeg", "-i", str(video), "-vf", "blackdetect=d=0.25:pix_th=0.02", "-an", "-f", "null", "-"])
     return [(float(a), float(b)) for a, b in re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", log)]
 
 

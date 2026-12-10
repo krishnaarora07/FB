@@ -1,0 +1,29 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),monospace;color:var(--ink);}
+.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 2.4px,rgba(10,10,16,.55) 3.2px) 0 0/9px 9px;}
+.halftime-clock{position:absolute;left:140px;width:640px;top:340px;text-align:center;font-size:150px;font-weight:700;color:var(--accent2);line-height:1}
+.halftime-ht{position:absolute;left:140px;width:640px;top:500px;text-align:center;font-family:var(--font-body),sans-serif;font-size:48px;letter-spacing:.3em;color:var(--muted)}
+.halftime-score{position:absolute;left:140px;width:640px;top:590px;text-align:center;font-size:200px;font-weight:700;line-height:1;color:var(--ink)}
+.halftime-over{position:absolute;left:140px;width:640px;top:800px;text-align:center;font-size:130px;font-weight:700;line-height:1;color:var(--accent);border:8px solid var(--accent);padding:18px 0;box-sizing:border-box}
+</style>
+<div id="root" data-composition-id="halftime" data-width="1080" data-height="1920">
+  <div class="clip" id="halftime-c1" data-start="0" data-duration="5.935"><div class="halftime-clock led" id="halftime-clock">45:00</div></div>
+  <div class="clip" id="halftime-c2" data-start="0" data-duration="5.935"><div class="halftime-ht" id="halftime-ht">HALF-TIME</div></div>
+  <div class="clip" id="halftime-c3" data-start="0" data-duration="5.935"><div class="halftime-score led" id="halftime-score">3 - 0</div></div>
+  <div class="clip" id="halftime-c4" data-start="0" data-duration="5.935"><div class="halftime-over" id="halftime-over">OVER?</div></div>
+</div>
+<script>
+const S = Kit.scene("halftime");
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#halftime-clock", { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: .4, ease: "power3.out" }, 0);
+tl.fromTo("#halftime-ht", { opacity: 0 }, { opacity: 1, duration: .4 }, .2);
+tl.fromTo("#halftime-score", { opacity: 0, scale: .7 }, { opacity: 1, scale: 1, duration: .5, ease: "back.out(2)" }, .35);
+const o = S.words.find(w => /over/i.test(w.text)) || S.wordAt(4);
+tl.fromTo("#halftime-over", { opacity: 0, scale: 2.4, rotation: -8 }, { opacity: 1, scale: 1, rotation: -4, duration: .3, ease: "power4.in" }, o.start);
+Kit.shake(tl, "#halftime-over", o.start + .3, 16, .4, 11);
+tl.to("#halftime-clock", { opacity: .35, duration: .5, repeat: 5, yoyo: true, ease: "steps(1)" }, .9);
+Kit.beatPulse(tl, "#halftime-score", S.beats, .04, 1.2);
+window.__timelines["halftime"] = tl;
+</script>
+</template>

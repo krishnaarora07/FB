@@ -1,0 +1,33 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),monospace;color:var(--ink);}
+.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 2.4px,rgba(10,10,16,.55) 3.2px) 0 0/9px 9px;}
+.hook-h{position:absolute;left:140px;width:640px;top:300px;font-family:var(--font-body),sans-serif;font-size:34px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;}
+.hook-panel{position:absolute;left:140px;width:640px;top:380px;height:560px;border:6px solid var(--muted);border-radius:18px;background:#14141c;}
+.hook-row{position:absolute;left:36px;right:36px;height:200px;display:flex;align-items:center;justify-content:space-between;}
+.hook-r1{top:50px}.hook-r2{top:310px}
+.hook-name{font-size:54px;font-weight:700;letter-spacing:.03em}
+.hook-num{font-size:230px;font-weight:700;line-height:1}
+.hook-sep{position:absolute;left:36px;right:36px;top:272px;height:6px;background:var(--muted);opacity:.5}
+</style>
+<div id="root" data-composition-id="hook" data-width="1080" data-height="1920">
+  <div class="clip" id="hook-c1" data-start="0" data-duration="4.781"><div class="hook-h" id="hook-h">UCL final &middot; Istanbul 2005</div></div>
+  <div class="clip" id="hook-c2" data-start="0" data-duration="4.781"><div class="hook-panel led" id="hook-panel">
+    <div class="hook-row hook-r1"><div class="hook-name" id="hook-n1">MILAN</div><div class="hook-num" id="hook-v1" style="color:var(--accent)">3</div></div>
+    <div class="hook-sep"></div>
+    <div class="hook-row hook-r2"><div class="hook-name" id="hook-n2">LIVERPOOL</div><div class="hook-num" id="hook-v2" style="color:var(--accent2)">0</div></div>
+  </div></div>
+</div>
+<script>
+const S = Kit.scene("hook");
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#hook-h", { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: .4, ease: "power3.out" }, 0);
+[[.0,.9],[.06,.5],[.12,1],[.17,.6],[.22,1]].forEach(([t,o]) => tl.set("#hook-panel", { opacity: o }, t));
+tl.fromTo("#hook-v1", { scale: 1.2 }, { scale: 1, duration: .5, ease: "power4.out", transformOrigin: "100% 50%" }, S.wordAt(4).start);
+tl.fromTo("#hook-v2", { opacity: 1 }, { opacity: .25, duration: .12, repeat: 5, yoyo: true, ease: "none" }, S.wordAt(4).start + .1);
+Kit.shake(tl, "#hook-panel", S.wordAt(4).start, 14, .4, 3);
+Kit.beatPulse(tl, "#hook-v1", S.beats, .05, 2.3);
+tl.fromTo("#hook-panel", { scale: 1 }, { scale: 1.04, duration: S.duration - .3, ease: "none" }, .3);
+window.__timelines["hook"] = tl;
+</script>
+</template>

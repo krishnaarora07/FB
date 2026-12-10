@@ -1,0 +1,46 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),monospace;color:var(--ink);}
+.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 2.4px,rgba(10,10,16,.55) 3.2px) 0 0/9px 9px;}
+.shootout-h{position:absolute;left:140px;width:640px;top:300px;font-family:var(--font-body),sans-serif;font-size:46px;letter-spacing:.2em;color:var(--accent2);text-transform:uppercase}
+.shootout-lab{position:absolute;left:140px;font-size:46px;font-weight:700;letter-spacing:.04em}
+.shootout-dot{position:absolute;width:104px;height:104px;border-radius:50%;border:6px solid var(--muted);display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:700;line-height:1}
+.shootout-res{opacity:0;width:100%;text-align:center}
+.shootout-m0{left:140px;top:480px}.shootout-l0{left:140px;top:720px}.shootout-m1{left:268px;top:480px}.shootout-l1{left:268px;top:720px}.shootout-m2{left:396px;top:480px}.shootout-l2{left:396px;top:720px}.shootout-m3{left:524px;top:480px}.shootout-l3{left:524px;top:720px}.shootout-m4{left:652px;top:480px}.shootout-l4{left:652px;top:720px}
+.shootout-score{position:absolute;left:140px;width:640px;top:850px;text-align:center;font-size:170px;font-weight:700;line-height:1;color:var(--accent2)}
+</style>
+<div id="root" data-composition-id="shootout" data-width="1080" data-height="1920">
+  <div class="clip" id="shootout-c1" data-start="0" data-duration="5.550"><div class="shootout-h" id="shootout-h">penalties</div></div>
+  <div class="clip" id="shootout-c2" data-start="0" data-duration="5.550"><div><div class="shootout-lab" id="shootout-lm" style="top:410px;color:var(--accent)">MILAN</div><div class="shootout-lab" id="shootout-ll" style="top:650px;color:var(--ink)">LIVERPOOL</div></div></div>
+  <div class="clip" id="shootout-c3" data-start="0" data-duration="5.550"><div class="shootout-dot shootout-m0" id="shootout-m0"><div class="shootout-res" id="shootout-m0r" style="color:var(--accent)">&#10005;</div></div></div>
+  <div class="clip" id="shootout-c4" data-start="0" data-duration="5.550"><div class="shootout-dot shootout-m1" id="shootout-m1"><div class="shootout-res" id="shootout-m1r" style="color:var(--accent)">&#10005;</div></div></div>
+  <div class="clip" id="shootout-c5" data-start="0" data-duration="5.550"><div class="shootout-dot shootout-m2" id="shootout-m2"><div class="shootout-res" id="shootout-m2r" style="color:var(--ink)">&#9679;</div></div></div>
+  <div class="clip" id="shootout-c6" data-start="0" data-duration="5.550"><div class="shootout-dot shootout-m3" id="shootout-m3"><div class="shootout-res" id="shootout-m3r" style="color:var(--ink)">&#9679;</div></div></div>
+  <div class="clip" id="shootout-c7" data-start="0" data-duration="5.550"><div class="shootout-dot shootout-m4" id="shootout-m4"><div class="shootout-res" id="shootout-m4r" style="color:var(--accent)">&#10005;</div></div></div>
+  <div class="clip" id="shootout-c8" data-start="0" data-duration="5.550"><div class="shootout-dot shootout-l0" id="shootout-l0"><div class="shootout-res" id="shootout-l0r" style="color:var(--ink)">&#9679;</div></div></div>
+  <div class="clip" id="shootout-c9" data-start="0" data-duration="5.550"><div class="shootout-dot shootout-l1" id="shootout-l1"><div class="shootout-res" id="shootout-l1r" style="color:var(--ink)">&#9679;</div></div></div>
+  <div class="clip" id="shootout-c10" data-start="0" data-duration="5.550"><div class="shootout-dot shootout-l2" id="shootout-l2"><div class="shootout-res" id="shootout-l2r" style="color:var(--accent)">&#10005;</div></div></div>
+  <div class="clip" id="shootout-c11" data-start="0" data-duration="5.550"><div class="shootout-dot shootout-l3" id="shootout-l3"><div class="shootout-res" id="shootout-l3r" style="color:var(--ink)">&#9679;</div></div></div>
+  <div class="clip" id="shootout-c12" data-start="0" data-duration="5.550"><div class="shootout-dot shootout-l4" id="shootout-l4"><div class="shootout-res" id="shootout-l4r" style="color:var(--accent)">&#10005;</div></div></div>
+  <div class="clip" id="shootout-c13" data-start="0" data-duration="5.550"><div class="shootout-score led" id="shootout-score">3 - 2</div></div>
+</div>
+<script>
+const S = Kit.scene("shootout");
+const tl = gsap.timeline({ paused: true });
+const shev = (S.words.find(w => /shevchenko/i.test(w.text)) || S.wordAt(6)).start;
+const sc = (S.words.find(w => /three-two/i.test(w.text)) || S.wordAt(10)).start;
+tl.fromTo("#shootout-h", { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: .4, ease: "power3.out" }, 0);
+tl.fromTo(["#shootout-lm", "#shootout-ll"], { opacity: 0 }, { opacity: 1, duration: .4, stagger: .1 }, .1);
+const order = ["m0","l0","m1","l1","m2","l2","m3","l3","m4"];
+const step = (shev - .55) / (order.length - 1);
+order.forEach((k, i) => {
+  const t = .55 + i * step, bad = (k === "m0" || k === "m1" || k === "l2" || k === "m4");
+  tl.fromTo("#shootout-" + k + "r", { opacity: 0, scale: 2 }, { opacity: 1, scale: 1, duration: .25, ease: "back.out(2)" }, t);
+  tl.fromTo("#shootout-" + k, { borderColor: "#7a7468" }, { borderColor: bad ? "#ff4a3d" : "#ffe7a3", duration: .2 }, t);
+});
+Kit.shake(tl, "#shootout-m4", shev, 10, .35, 9);
+tl.fromTo("#shootout-score", { opacity: 0, scale: 1.6 }, { opacity: 1, scale: 1, duration: .45, ease: "power4.out" }, sc);
+Kit.beatPulse(tl, "#shootout-score", S.beats, .05, sc + .5);
+window.__timelines["shootout"] = tl;
+</script>
+</template>

@@ -1,0 +1,43 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),monospace;color:var(--ink);}
+.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 2.4px,rgba(10,10,16,.55) 3.2px) 0 0/9px 9px;}
+.level-h{position:absolute;left:140px;width:640px;top:300px;font-family:var(--font-body),sans-serif;font-size:46px;letter-spacing:.2em;color:var(--accent2);text-transform:uppercase}
+.level-score{position:absolute;left:140px;width:640px;top:370px;text-align:center;font-size:150px;font-weight:700;line-height:1;color:var(--ink)}
+.level-goal{position:absolute;left:170px;top:600px;width:580px;height:300px}
+.level-ball{position:absolute;left:430px;top:930px;width:60px;height:60px;border-radius:50%;background:var(--ink);box-shadow:0 0 24px var(--ink)}
+.level-save{position:absolute;left:140px;width:640px;top:930px;text-align:center;font-size:96px;font-weight:700;color:var(--accent);opacity:0}
+.level-dudek{position:absolute;left:140px;width:640px;top:520px;text-align:center;font-family:var(--font-body),sans-serif;font-size:44px;letter-spacing:.3em;color:var(--muted)}
+</style>
+<div id="root" data-composition-id="level" data-width="1080" data-height="1920">
+  <div class="clip" id="level-c1" data-start="0" data-duration="5.935"><div class="level-h" id="level-h">extra time</div></div>
+  <div class="clip" id="level-c2" data-start="0" data-duration="5.935"><div class="level-score led" id="level-score">3 - 3</div></div>
+  <div class="clip" id="level-c3" data-start="0" data-duration="5.935"><div class="level-dudek" id="level-dudek">DUDEK</div></div>
+  <div class="clip" id="level-c4" data-start="0" data-duration="5.935"><svg class="level-goal" id="level-goal" viewBox="0 0 580 300" fill="none" stroke="var(--ink)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path id="level-post" d="M20 290 V20 H560 V290"/><path id="level-net" d="M20 110 H560 M20 200 H560 M150 20 V290 M290 20 V290 M430 20 V290" stroke-width="3" opacity=".45"/></svg></div>
+  <div class="clip" id="level-c5" data-start="0" data-duration="5.935"><div class="level-ball" id="level-b1"></div></div>
+  <div class="clip" id="level-c6" data-start="0" data-duration="5.935"><div class="level-ball" id="level-b2"></div></div>
+  <div class="clip" id="level-c7" data-start="0" data-duration="5.935"><div class="level-save" id="level-save">SAVE!</div></div>
+</div>
+<script>
+const S = Kit.scene("level");
+const tl = gsap.timeline({ paused: true });
+const sv = S.words.filter(w => /^save/i.test(w.text)).map(w => w.start);
+const s1 = sv[0] || 4.4, s2 = sv[1] || 5.1;
+tl.fromTo("#level-h", { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: .4, ease: "power3.out" }, 0);
+tl.fromTo("#level-score", { opacity: 0, scale: .8 }, { opacity: 1, scale: 1, duration: .45, ease: "back.out(2)" }, .1);
+tl.fromTo("#level-dudek", { opacity: 0 }, { opacity: 1, duration: .4 }, .3);
+Kit.drawOn(tl, "#level-post", .3, .9, "power2.out");
+tl.fromTo("#level-net", { opacity: 0 }, { opacity: .45, duration: .6 }, 1);
+tl.set(["#level-b1", "#level-b2"], { opacity: 0 }, 0);
+[["#level-b1", s1 - .3, -120, 60], ["#level-b2", s2 - .3, 150, -40]].forEach(([b, t0, dx, back], i) => {
+  tl.set(b, { opacity: 1, x: 0, y: 0, scale: 1 }, t0);
+  tl.to(b, { x: dx, y: -250, scale: .55, duration: .3, ease: "power2.in" }, t0);
+  tl.to(b, { x: dx + back * 3, y: -80, scale: .8, duration: .45, ease: "power2.out" }, t0 + .3);
+  tl.to(b, { opacity: 0, duration: .2 }, t0 + .75);
+  tl.fromTo("#level-save", { opacity: 0, scale: 1.8 }, { opacity: 1, scale: 1, duration: .25, ease: "power4.out" }, t0 + .3);
+  tl.to("#level-save", { opacity: 0, duration: .15 }, t0 + .75);
+  Kit.shake(tl, "#level-goal", t0 + .3, 10, .3, 20 + i);
+});
+window.__timelines["level"] = tl;
+</script>
+</template>
