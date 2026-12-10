@@ -10,16 +10,14 @@ from football_pipeline.clients.gemini_client import _parse_jsonish
 from football_pipeline.config import Settings
 
 from .backgrounds import BACKGROUNDS, TINTS
-from .rig import EXPRESSIONS, POSES, SKIN
+from .rig import EXPRESSIONS, HAIRS, HATS, OUTFITS, POSES, PROPS, SKIN
 
 # Same free-tier fallback chain the daily pipeline uses.
 FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
 
 HISTORY_FILE = Path("story_history.json")
 MAX_SCENES, MIN_SCENES, MAX_WORDS_PER_SCENE = 9, 4, 26
-OUTFITS = ("suit", "jersey", "casual")
-HATS = ("none", "boater", "cap")
-HAIRS = ("none", "short", "tuft")
+FX = ("confetti", "dust", "burst", "flashes")
 
 
 def load_history(path: Path = HISTORY_FILE) -> list[str]:
@@ -64,7 +62,8 @@ Return ONLY JSON:
   "youtube_description": "2 sentences",
   "hashtags": ["#Football", "..."],
   "characters": {{
-    "<id>": {{"skin": "{'|'.join(SKIN)}", "outfit": "{'|'.join(OUTFITS)}", "primary": [r,g,b], "secondary": [r,g,b], "hat": "{'|'.join(HATS)}", "hair": "{'|'.join(HAIRS)}", "number": "optional jersey number"}}
+    "<id>": {{"skin": "{'|'.join(SKIN)}", "outfit": "{'|'.join(OUTFITS)}", "primary": [r,g,b], "secondary": [r,g,b], "hat": "{'|'.join(HATS)}", "hair": "{'|'.join(HAIRS)}", "number": "optional jersey number",
+              "glasses": false, "mustache": false, "beard": false, "scarf": null, "armband": false, "gloves": false}}
   }},
   "scenes": [
     {{
@@ -75,11 +74,15 @@ Return ONLY JSON:
       "actors": [
         {{"char": "<id>", "x": 0.5, "move_to": null, "face": 1,
           "pose": "{'|'.join(POSES)}", "then_pose": null,
-          "expr": "{'|'.join(EXPRESSIONS)}", "then_expr": null, "speaking": false}}
-      ]
+          "expr": "{'|'.join(EXPRESSIONS)}", "then_expr": null, "speaking": false,
+          "prop": null}}
+      ],
+      "fx": []
     }}
   ]
 }}
+"prop" may be one of: {'|'.join(PROPS)} (e.g. trophy for a title win, newspaper for a headline, card_red for a sending-off, microphone for an interview, megaphone for fans, phone for a call) or null. "fx" may include: {', '.join(FX)}.
+Pick poses and expressions that match the emotion of the line (despair/hands_on_head for a miss, laugh, think, facepalm, clap, cheer, run when someone sprints). Set the scene (bg) to fit the story: stadium, tunnel, locker, training, press_room, living_room (fans watching), street, room.
 Use at most 3 characters, 1-2 actors per scene (x between 0.2 and 0.8, face is 1 or -1), "impact": true on the 1-2 most shocking scenes."""
 
 
@@ -165,6 +168,9 @@ def sanitize_story(raw: dict, news: list | None = None) -> dict:
             "hat": _pick(spec.get("hat"), HATS, "none"),
             "hair": _pick(spec.get("hair"), HAIRS, "short"),
             "number": str(spec.get("number") or "")[:2],
+            "glasses": bool(spec.get("glasses")), "mustache": bool(spec.get("mustache")),
+            "beard": bool(spec.get("beard")), "armband": bool(spec.get("armband")), "gloves": bool(spec.get("gloves")),
+            "scarf": _rgb(spec.get("scarf"), (200, 40, 40)) if spec.get("scarf") else None,
         }
     if not characters:
         characters["hero"] = {"skin": "tan", "outfit": "jersey", "primary": [0, 90, 160], "secondary": [240, 240, 240],
@@ -195,6 +201,7 @@ def sanitize_story(raw: dict, news: list | None = None) -> dict:
                 "expr": _pick(a.get("expr"), EXPRESSIONS, "neutral"),
                 "then_expr": a.get("then_expr") if a.get("then_expr") in EXPRESSIONS else None,
                 "speaking": bool(a.get("speaking", False)),
+                "prop": a.get("prop") if a.get("prop") in PROPS else None,
             })
         if not actors:
             actors = [{"char": cids[0], "x": 0.5, "move_to": None, "face": 1, "pose": "talk", "then_pose": None,
@@ -209,6 +216,7 @@ def sanitize_story(raw: dict, news: list | None = None) -> dict:
             "tint": _pick(sc.get("tint"), TINTS, "none"),
             "text": text,
             "actors": actors,
+            "fx": [f for f in (sc.get("fx") or []) if f in FX][:3],
             "camera": camera_for(n_scene, impact),
         })
     if len(scenes) < MIN_SCENES:

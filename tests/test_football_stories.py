@@ -209,3 +209,107 @@ def test_full_audio_mix_voice_music_sfx(tmp_path):
                            capture_output=True, text=True, check=True).stdout.split()
     assert sorted(probe) == ["audio", "video"]
     assert _wav_duration(out) == pytest.approx(sum(r.durations), abs=0.3)
+
+
+# ── richer characters, sets and motion ───────────────────────────────────────
+from football_stories import rig  # noqa: E402
+from football_stories.backgrounds import BACKGROUNDS, render_background  # noqa: E402
+from football_stories.renderer import _dynamics, _gait, _pose_key_at  # noqa: E402
+
+
+def test_every_pose_defines_the_same_joints():
+    keys = set(rig.POSES["idle"])
+    for name, pose in rig.POSES.items():
+        assert set(pose) == keys, name
+
+
+def test_every_pose_expression_and_prop_draws():
+    style = rig.Style(outfit="jersey", number="9", glasses=True, mustache=True, beard=True, scarf=(200, 30, 30),
+                      armband=True, gloves=True, hair="afro", hat="cap")
+    for name, pose in rig.POSES.items():
+        img, fx, fy = rig.draw_character(style, pose, "happy", True, 0.4, 1, 0.3)
+        assert img.getbbox() is not None, name
+    for expr in rig.EXPRESSIONS:
+        assert rig.draw_character(style, rig.POSES["idle"], expr, False, 0.4, -1, 0.3)[0].getbbox()
+    for prop in rig.PROPS:
+        assert rig.draw_character(style, rig.POSES["cheer"], "neutral", False, 0.4, 1, 0.3, prop={"type": prop})[0].getbbox()
+    for hair in rig.HAIRS:
+        for outfit in rig.OUTFITS:
+            rig.draw_character(rig.Style(hair=hair, outfit=outfit), rig.POSES["idle"], "neutral", False, 0, 1, 0.3)
+
+
+def test_hips_are_ground_locked_so_crouching_lowers_the_body():
+    stand = rig._leg_extent(4, 0)
+    crouch = rig._leg_extent(14, 46)
+    assert crouch < stand - 15      # bent knees really do bring the hips down
+    assert stand == pytest.approx(2 * rig.SHIN, abs=2)
+
+
+@pytest.mark.parametrize("name", list(BACKGROUNDS))
+def test_every_set_renders_with_a_foreground(name):
+    bg, ground, crowd, fg = render_background(name, 108, 192)
+    assert bg.size == fg.size == (108, 192) and 0.7 < ground < 0.95
+    assert fg.getbbox() is not None             # foreground dressing exists for depth
+    assert (len(crowd) > 0) == (name == "stadium")
+
+
+def test_gait_is_constant_per_actor_and_detects_running():
+    walker = {"path": [[0, 0.1], [2.6, 0.45]]}
+    runner = {"path": [[0, 0.05], [1.5, 0.9]]}
+    still = {"path": [[0, 0.5]]}
+    assert _gait(walker, 1080, 1.4) == _gait(walker, 1080, 1.4)
+    w_moving, w_run, w_rate = _gait(walker, 1080, 1.4)
+    r_moving, r_run, r_rate = _gait(runner, 1080, 1.4)
+    assert w_moving and not w_run and r_moving and r_run and r_rate > w_rate
+    assert _gait(still, 1080, 1.4)[0] is False
+
+
+def test_celebration_bounces_and_claps_oscillate():
+    a = expand_actor({"char": "x", "pose": "celebrate"}, 4.0)
+    bobs = [rig.POSES["celebrate"]["bob"] * 0 + __import__("football_stories.renderer", fromlist=["x"])._full_pose(a, t / 20, False)["bob"] for t in range(1, 60)]
+    assert min(bobs) < 8 and max(bobs) > 35           # leaves and returns to the floor
+    clap = dict(rig.POSES["clap"])
+    e = [_dynamics("clap", 1.0, dict(clap), t / 30, False)["e_f"] for t in range(30)]
+    assert max(e) - min(e) > 25
+
+
+def test_pose_key_lookup():
+    keys = [[0, "idle"], [1.0, "shock"], [2.0, "sad"]]
+    assert _pose_key_at(keys, 0.5)[0] == "idle"
+    assert _pose_key_at(keys, 1.5) == ("shock", pytest.approx(0.5))
+    assert _pose_key_at(keys, 5.0)[0] == "sad"
+
+
+def test_effects_are_deterministic_and_time_limited():
+    story = writer.sanitize_story(RAW, NEWS)
+    r = Renderer(story, width=108)
+    a = r._fx_overlay({"confetti", "burst", "dust"}, 0.3, 5, 10, "stadium")
+    b = r._fx_overlay({"confetti", "burst", "dust"}, 0.3, 5, 10, "stadium")
+    assert a.tobytes() == b.tobytes() and a.getbbox() is not None
+    late = r._fx_overlay({"burst"}, 0.8, 5, 10, "stadium")     # impact burst is over by 0.55s
+    assert late.getbbox() is None
+    assert r._fx_overlay(set(), 1.0, 5, 0, "x") is None
+
+
+def test_sanitizer_accepts_new_vocabulary_and_drops_unknowns():
+    raw = {"characters": {"a": {"hair": "mohawk", "glasses": 1, "scarf": [200, 0, 0], "outfit": "coat"}},
+           "scenes": [{"bg": "tunnel", "text": f"line {i}", "fx": ["confetti", "lasers"],
+                       "actors": [{"char": "a", "pose": "facepalm", "expr": "cry", "prop": "trophy"},
+                                  {"char": "a", "pose": "hands_on_head", "prop": "chainsaw"}]} for i in range(4)]}
+    s = writer.sanitize_story(raw)
+    c = s["characters"]["a"]
+    assert c["hair"] == "mohawk" and c["glasses"] is True and c["scarf"] == [200, 0, 0] and c["outfit"] == "coat"
+    sc = s["scenes"][0]
+    assert sc["bg"] == "tunnel" and sc["fx"] == ["confetti"]
+    assert sc["actors"][0]["prop"] == "trophy" and sc["actors"][1]["prop"] is None
+    assert sc["actors"][0]["pose"] == "facepalm" and sc["actors"][0]["expr"] == "cry"
+
+
+@needs_ffmpeg
+def test_showcase_demo_story_renders_end_to_end(tmp_path):
+    import json as _json
+    story = _json.loads((Path(__file__).parent.parent / "src" / "football_stories" / "examples" / "demo.json").read_text())
+    for s in story["scenes"]:
+        s["duration"] = 0.4
+    out = Renderer(story, width=144, fps=8).render(tmp_path / "demo.mp4")
+    assert out.exists() and _wav_duration(out) == pytest.approx(0.4 * len(story["scenes"]), abs=0.3)

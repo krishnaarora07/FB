@@ -4,7 +4,7 @@ Design rules (borrowed from code-rendered film practice):
 * Every frame is a pure function of time `t`, so any frame can be rendered alone and in any order.
 * One world->screen mapping drives the camera, the parallax background, sprites, ball and shake.
 * Poses are keyframed with anticipation, overshoot and follow-through; they are never switched.
-* Characters are animated "on twos" (default 12 fps) while camera and light stay smooth.
+* Characters move at the full frame rate (optionally "on twos" via story["character_fps"]).
 """
 from __future__ import annotations
 
@@ -23,13 +23,14 @@ from .rig import POSES, Style, draw_character, ease, lerp_pose
 WORDS_PER_SECOND = 2.7
 POSE_TRANSITION = 0.42
 TRANSITION_SECONDS = 0.3
-WALK_RATE = 11.0   # rad/s of the walk cycle
+STRIDE = 470.0      # logical units covered per full gait cycle
+RUN_SPEED = 0.33    # world-widths per second above which a character runs
 
 
 def _style_from_dict(d: dict) -> Style:
     d = dict(d)
-    for key in ("primary", "secondary", "hair_color"):
-        if key in d:
+    for key in ("primary", "secondary", "hair_color", "boots", "scarf"):
+        if d.get(key) is not None:
             d[key] = tuple(d[key])
     return Style(**d)
 
@@ -100,6 +101,72 @@ def _actor_pose(a: dict, t: float) -> dict:
         pose[k] = arms[k]
     pose["tilt"] = head["tilt"]
     return pose
+
+
+def _pose_key_at(keys: list, t: float) -> tuple[str, float]:
+    """Name of the pose key currently active and how long ago it started."""
+    cur, since = "idle", t
+    for kt, name in sorted(keys or [[0, "idle"]], key=lambda k: k[0]):
+        if t >= kt:
+            cur, since = name, t - kt
+    return cur, since
+
+
+def _dynamics(name: str, since: float, pose: dict, t: float, talk: bool) -> dict:
+    """Looping motion layered on top of a held pose (clapping, bouncing, waving, trembling...)."""
+    w = ease(since / 0.35)
+    sn = math.sin
+    if name == "clap":
+        pose["e_f"] += 18 * w * sn(t * 17)
+        pose["e_b"] -= 18 * w * sn(t * 17)
+    elif name == "cheer":
+        pose["a_f"] += 14 * w * sn(t * 9)
+        pose["bob"] += 5 * w * abs(sn(t * 9))
+    elif name == "wave":
+        pose["e_f"] += 30 * w * sn(t * 11)
+    elif name == "laugh":
+        pose["bob"] += 8 * w * abs(sn(t * 16))
+        pose["lean"] += 4 * w * sn(t * 16)
+        pose["tilt"] += 3 * w * sn(t * 16 + 1)
+    elif name == "celebrate":
+        pose["bob"] = pose["bob"] * (0.12 + 0.88 * abs(sn(t * 6.2))) if w > 0 else pose["bob"]
+    elif name == "cry":
+        pose["bob"] += 3 * w * abs(sn(t * 18))
+        pose["tilt"] += 3 * w * sn(t * 12)
+    elif name == "despair":
+        pose["lean"] += 3 * w * sn(t * 2.2)
+    elif name == "angry":
+        pose["lean"] += 2 * w * sn(t * 24)
+    elif name == "shock":
+        pose["tilt"] += 7 * math.exp(-since * 7) * sn(t * 42)            # startled jolt
+        pose["bob"] += 14 * math.exp(-since * 10)
+    elif talk and name in ("idle", "talk", "point", "shrug"):
+        pose["a_f"] += 9 * sn(t * 5.1)                                      # gesture beats while speaking
+        pose["e_f"] += 13 * sn(t * 4.3 + 1)
+        pose["tilt"] += 2 * sn(t * 3.1)
+    return pose
+
+
+def _full_pose(a: dict, t: float, talk: bool) -> dict:
+    pose = _actor_pose(a, t)
+    name, since = _pose_key_at(a["poses"], t)
+    return _dynamics(name, since, pose, t, talk)
+
+
+def _gait(a: dict, W: int, scale_world: float) -> tuple[bool, bool, float]:
+    """(moving, running, cycle rate rad/s) from the actor's average speed -- constant per scene so
+    the walk cycle stays a pure function of time."""
+    path = sorted(a.get("path", [[0, 0.5]]), key=lambda k: k[0])
+    if len(path) < 2:
+        return False, False, 0.0
+    dist = sum(abs(b[1] - a_[1]) for a_, b in zip(path, path[1:]))
+    span = max(path[-1][0] - path[0][0], 1e-3)
+    speed = dist / span                                        # world-widths / second
+    if speed < 0.02:
+        return False, False, 0.0
+    rate = 2 * math.pi * speed * W / (STRIDE * scale_world)    # stride-matched cycle
+    running = speed > RUN_SPEED
+    return True, running, (max(11.0, min(18.0, rate)) if running else max(6.0, min(14.0, rate)))
 
 
 def _speaking(spec, t: float) -> bool:
@@ -195,7 +262,7 @@ class Renderer:
         self.H = int(width * 16 / 9)
         self.u = width / 1080.0
         self.fps = fps
-        self.cfps = float(story.get("character_fps", 12))   # characters "on twos"
+        self.cfps = float(story.get("character_fps", fps))   # default: full frame rate; set 12 for a choppy "on twos" look
         self.styles = {name: _style_from_dict(spec) for name, spec in story.get("characters", {}).items()}
         self._vignette = self._make_vignette()
         self.durations = [float(s.get("duration") or estimate_duration(s.get("text", ""))) for s in story["scenes"]]
@@ -221,12 +288,70 @@ class Renderer:
         oy = max(0.0, min(cy * H - ch / 2 + dy, H - ch))
         return ox, oy, cw, ch
 
+    # ── effects (all deterministic functions of time) ───────────────────────
+    def _fx_overlay(self, kinds: set, t: float, seed: int, shake: float, bg_name: str) -> Image.Image | None:
+        W, H, u = self.W, self.H, self.u
+        if not kinds:
+            return None
+        ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(ov)
+        rng = np.random.default_rng(seed)
+        if "dust" in kinds:
+            for i in range(26):
+                x0, y0, vx, vy, r, ph = rng.random(), rng.random(), rng.uniform(-0.02, 0.03), rng.uniform(-0.03, 0.0), rng.uniform(2, 5), rng.uniform(0, 6.28)
+                x = ((x0 + vx * t) % 1.0) * W
+                y = ((y0 + vy * t) % 1.0) * H
+                a = int(40 + 50 * (0.5 + 0.5 * math.sin(t * 1.7 + ph)))
+                rr = r * u
+                d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=(255, 245, 220, a))
+        if "confetti" in kinds:
+            cols = [(240, 70, 80), (250, 205, 50), (70, 150, 240), (80, 210, 130), (255, 255, 255), (200, 100, 230)]
+            for i in range(80):
+                x0, sp, sw, ph, sz, spin = rng.random(), rng.uniform(380, 760), rng.uniform(20, 70), rng.uniform(0, 6.28), rng.uniform(9, 17), rng.uniform(4, 11)
+                col = cols[i % len(cols)]
+                delay = 0.1 + rng.random() * 0.5
+                if t < delay:
+                    continue
+                y = ((t - delay) * sp * u) % (H + 160) - 80
+                x = x0 * W + sw * u * math.sin(t * 3 + ph)
+                ang = t * spin + ph
+                w_, h_ = sz * u, sz * u * 0.55 * abs(math.cos(t * 5 + ph)) + 2
+                ca, sa = math.cos(ang), math.sin(ang)
+                pts = [(x + dx * ca - dy * sa, y + dx * sa + dy * ca) for dx, dy in ((-w_, -h_), (w_, -h_), (w_, h_), (-w_, h_))]
+                d.polygon(pts, fill=col + (235,))
+        if "burst" in kinds and t < 0.55:
+            a = int(150 * (1 - t / 0.55))
+            cx, cy = W / 2, H * 0.52
+            n = 44
+            for k in range(n):
+                ang = 2 * math.pi * k / n + rng.uniform(-0.03, 0.03)
+                r0 = W * (0.22 + 0.08 * rng.random()) * (1 + t)
+                r1 = math.hypot(W, H)
+                w_ = 0.022 + 0.02 * rng.random()
+                d.polygon([(cx + math.cos(ang - w_) * r0, cy + math.sin(ang - w_) * r0), (cx + math.cos(ang + w_) * r0, cy + math.sin(ang + w_) * r0),
+                           (cx + math.cos(ang) * r1, cy + math.sin(ang) * r1)], fill=(255, 255, 255, a))
+        if "flashes" in kinds:
+            times = sorted(rng.uniform(0.2, 40, size=60).tolist()) if False else [0.35 * k + rng.uniform(0, 0.25) for k in range(80)]
+            best = 0.0
+            for tf in times:
+                if tf <= t:
+                    best = max(best, math.exp(-(t - tf) * 14))
+            if best > 0.02:
+                d.rectangle([0, 0, W, H], fill=(255, 255, 255, int(120 * best)))
+                for k in range(3):   # little camera-flash stars
+                    x, y = rng.random() * W, (0.15 + 0.5 * rng.random()) * H
+                    r = (14 + 30 * best) * u
+                    d.polygon([(x, y - r), (x + r * 0.25, y - r * 0.25), (x + r, y), (x + r * 0.25, y + r * 0.25), (x, y + r), (x - r * 0.25, y + r * 0.25), (x - r, y), (x - r * 0.25, y - r * 0.25)],
+                              fill=(255, 255, 240, int(255 * best)))
+        return ov
+
     # ── a single scene ───────────────────────────────────────────────────────
     def scene_frames(self, idx: int):
         scene = self.story["scenes"][idx]
         dur = self.durations[idx]
         W, H, u = self.W, self.H, self.u
-        bg, ground, crowd = render_background(scene.get("bg", "room"), W, H, seed=idx * 13 + 5)
+        bg_name = scene.get("bg", "room")
+        bg, ground, crowd, fgl = render_background(bg_name, W, H, seed=idx * 13 + 5)
         tint = TINTS.get(scene.get("tint", "none"), TINTS["none"])
         cam = scene.get("camera", {})
         z0, z1 = cam.get("zoom_from", 1.0), cam.get("zoom_to", 1.07)
@@ -235,9 +360,24 @@ class Renderer:
         follow = cam.get("follow")
         shake = cam.get("shake", 0.0)
         pop = scene.get("pop", True)
-        excite = 1.0 + 2.2 * (shake > 0) + (1.0 if any(
-            "celebrate" in (a.get("pose"), a.get("then_pose")) or "celebrate" in [p[1] for p in a.get("poses", [])]
-            for a in scene.get("actors", [])) else 0.0)
+
+        actors = [expand_actor(a, dur) for a in scene.get("actors", [])]
+        facing = [a.get("face", 1) for a in actors]
+        gaits = [_gait(a, W, a.get("scale", 1.4) * u) for a in actors]
+        celebrating = any("celebrate" in [p[1] for p in a["poses"]] for a in actors)
+        excite = 1.0 + 2.2 * (shake > 0) + (1.0 if celebrating else 0.0)
+
+        # effects: explicit list from the story, plus sensible automatic ones
+        fx = set(scene.get("fx") or [])
+        if celebrating:
+            fx.add("confetti")
+        if shake > 0:
+            fx.add("burst")
+        if bg_name in ("press_room",):
+            fx.add("flashes")
+        if bg_name in ("room", "living_room", "locker", "tunnel", "press_room"):
+            fx.add("dust")
+        fx_seed = idx * 101 + 7
 
         text = scene.get("text", "")
         lead, tail = 0.12, 0.25
@@ -246,16 +386,13 @@ class Renderer:
         mouth_env = scene.get("mouth")
         mouth_hz = float(scene.get("mouth_hz", 30))
 
-        actors = [expand_actor(a, dur) for a in scene.get("actors", [])]
-        facing = [a.get("face", 1) for a in actors]
-
         n = max(1, round(dur * self.fps))
         for i in range(n):
             t = i / self.fps
-            tc = math.floor(t * self.cfps + 1e-6) / self.cfps if self.cfps < self.fps else t   # characters on twos
+            tc = math.floor(t * self.cfps + 1e-6) / self.cfps if self.cfps < self.fps else t   # optional "on twos"
             k = i / max(n - 1, 1)
 
-            # ── camera: smooth every frame ──
+            # ── camera: smooth every frame, with a whisper of handheld drift ──
             z = z0 + (z1 - z0) * ease(k) if cam.get("ease", True) else z0 + (z1 - z0) * k
             if pop:
                 z *= 1 + 0.07 * (1 - ease(t / 0.22))
@@ -263,13 +400,15 @@ class Renderer:
             cx = fx0 + (fx1 - fx0) * ease(k)
             if follow is not None and follow < len(actors):
                 cx = 0.5 * cx + 0.5 * _interp(actors[follow]["path"], t)
-            dx = dy = 0.0
+            dx = 3.0 * u * math.sin(t * 0.7) + 1.5 * u * math.sin(t * 1.9 + 1)
+            dy = 2.5 * u * math.sin(t * 0.9 + 1) + 1.2 * u * math.sin(t * 2.3)
             if shake:
                 amp = shake * u * math.exp(-t * 6)
-                dx, dy = amp * math.sin(t * 70), amp * math.cos(t * 83)
+                dx += amp * math.sin(t * 70)
+                dy += amp * math.cos(t * 83)
             ox, oy, cw, ch = self._view(z, cx, fy, dx, dy)
 
-            # ── parallax background: reacts less than the foreground ──
+            # ── parallax: background moves least, foreground set-dressing moves most ──
             zb = 1 + (z - 1) * 0.55
             world = bg.copy()
             for r, (strip, ry) in enumerate(crowd):
@@ -289,36 +428,43 @@ class Renderer:
                 path = a.get("path", [[0, 0.5]])
                 x = _interp(path, tc)
                 vx = (_interp(path, tc + 0.05) - _interp(path, tc - 0.05)) / 0.1
-                moving = abs(vx) > 0.02
+                moving, running, rate = gaits[q]
+                moving = moving and abs(vx) > 0.02
                 if moving and "face" not in a:
                     facing[q] = 1 if vx > 0 else -1
 
-                pose = _actor_pose(a, tc)
-                bob_v = 0.0
+                talk = _speaking(a.get("speaking"), t)
+                pose = _full_pose(a, tc, talk and not moving)
                 if moving:
-                    p = tc * WALK_RATE
+                    p = tc * rate
+                    amp = 52 if running else 32
+                    kn = 70 if running else 38
                     pose.update(
-                        h_f=34 * math.sin(p), h_b=-34 * math.sin(p),
-                        k_f=32 * max(0.0, math.cos(p)), k_b=32 * max(0.0, -math.cos(p)),
-                        a_f=-30 * math.sin(p), a_b=30 * math.sin(p), e_f=22, e_b=22,
-                        lean=5, bob=abs(math.sin(p)) * 9,
+                        h_f=amp * math.sin(p), h_b=-amp * math.sin(p),
+                        k_f=kn * max(0.0, math.cos(p)), k_b=kn * max(0.0, -math.cos(p)),
+                        a_f=-(60 if running else 30) * math.sin(p), a_b=(60 if running else 30) * math.sin(p),
+                        e_f=(85 if running else 22), e_b=(85 if running else 22),
+                        lean=14 if running else 5, bob=(12 * abs(math.sin(p)) if running else 0),
                     )
+                    bob_v = 0.0
                 else:
-                    bob_v = (_actor_pose(a, tc + 0.03)["bob"] - _actor_pose(a, tc - 0.03)["bob"]) / 0.06
+                    bob_v = (_full_pose(a, tc + 0.03, talk)["bob"] - _full_pose(a, tc - 0.03, talk)["bob"]) / 0.06
 
-                speaking = _speaking(a.get("speaking"), t) and not moving
+                speaking = talk and not moving
                 m = None
                 if speaking and mouth_env:
                     m = mouth_env[min(len(mouth_env) - 1, int(t * mouth_hz))]
+                prop = a.get("prop")
+                if isinstance(prop, str):
+                    prop = {"type": prop, "hand": "f"}
                 scale = a.get("scale", 1.4) * u * z
-                img, fx_, fy_ = draw_character(style, pose, _expr_at(a.get("expr"), tc), speaking, tc, facing[q], scale, m)
+                img, fx_, fy_ = draw_character(style, pose, _expr_at(a.get("expr"), tc), speaking, tc, facing[q], scale, m, prop)
 
-                # squash & stretch from vertical velocity (jumps)
+                # squash & stretch from vertical velocity (jumps / landings)
                 sy = 1 + max(-0.10, min(0.14, bob_v * 0.0009))
                 if abs(sy - 1) > 0.012:
                     sx = 1 / sy
-                    nw, nh = int(img.width * sx), int(img.height * sy)
-                    img = img.resize((nw, nh), Image.BILINEAR)
+                    img = img.resize((int(img.width * sx), int(img.height * sy)), Image.BILINEAR)
                     fx_, fy_ = int(fx_ * sx), int(fy_ * sy)
 
                 gy = ground + a.get("depth", 0) * 0.02
@@ -330,13 +476,22 @@ class Renderer:
                 bxp = _interp([[p[0], p[1]] for p in ball["path"]], t)
                 byp = _interp([[p[0], p[2]] for p in ball["path"]], t)
                 r_world = 34 * u * ball.get("size", 1.0)
-                # roll: spin = distance travelled / radius
                 x0, y0 = ball["path"][0][1], ball["path"][0][2]
-                spin = math.hypot((bxp - x0) * W, (byp - y0) * H) / r_world
+                spin = math.hypot((bxp - x0) * W, (byp - y0) * H) / r_world      # roll: distance / radius
                 bsx, bsy = to_screen(bxp * W, byp * H)
                 _Ball.draw(frame, bsx, bsy, r_world * z, spin)
 
+            # foreground set-dressing slides past faster than the characters
+            if fgl is not None and fgl.getbbox():
+                zf = 1 + (z - 1) * 1.6
+                fx_, fy2, fw, fh = self._view(zf, cx, fy, dx * 1.5, dy * 1.5)
+                fgc = fgl.resize((W, H), Image.BICUBIC, box=(fx_, fy2, min(fx_ + fw, W), min(fy2 + fh, H)))
+                frame.paste(fgc, (0, 0), fgc)
+
             frame = self._grade(frame, tint)
+            ov = self._fx_overlay(fx, t, fx_seed, shake, bg_name)
+            if ov is not None:
+                frame.paste(ov, (0, 0), ov)
             for c in chunks:
                 if c.start <= t < c.end or (c is chunks[-1] and t >= c.start):
                     draw_caption(frame, c, t)
