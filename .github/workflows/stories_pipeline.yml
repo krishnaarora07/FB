@@ -1,0 +1,134 @@
+name: Animated Football Stories
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload the finished video to YouTube"
+        type: boolean
+        default: false
+      privacy:
+        description: "YouTube privacy when uploading"
+        type: choice
+        options: [private, unlisted, public]
+        default: private
+  # Uncomment to run automatically once a day (09:30 IST). Review a few manual runs first.
+  # schedule:
+  #   - cron: '0 4 * * *'
+
+concurrency:
+  group: football-stories
+  cancel-in-progress: false
+
+jobs:
+  stories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write   # push the history files back to main
+
+    env:
+      PYTHONUNBUFFERED: "1"
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: gemini-3.8-flash
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      YOUTUBE_CLIENT_SECRETS_FILE: client_secret.json
+      YOUTUBE_TOKEN_FILE: token.json
+      YOUTUBE_UPLOAD_CATEGORY_ID: "17"
+      AFFILIATE_LINK_AMAZON: ${{ secrets.AFFILIATE_LINK_AMAZON }}
+      AFFILIATE_LINK_AMAZON_2: ${{ secrets.AFFILIATE_LINK_AMAZON_2 }}
+      AFFILIATE_LINK_FANATICS: ${{ secrets.AFFILIATE_LINK_FANATICS }}
+      STORIES_PRIVACY: ${{ inputs.privacy || 'private' }}
+      UPLOAD: ${{ inputs.upload && 'true' || 'false' }}
+
+    steps:
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-dejavu-core fontconfig
+          fc-cache -f
+
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip
+          pip install numpy cython
+          pip install pkuseg --no-build-isolation
+          pip install -e .
+
+      - name: Cache Chatterbox (HuggingFace) models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: ${{ runner.os }}-huggingface-models
+          restore-keys: ${{ runner.os }}-huggingface-models
+
+      - name: Cache Whisper models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/whisper
+          key: ${{ runner.os }}-whisper-models
+          restore-keys: ${{ runner.os }}-whisper-models
+
+      - name: Run unit tests
+        run: |
+          pip install pytest
+          python -m pytest tests -q
+
+      - name: Write YouTube OAuth files (upload runs only)
+        if: ${{ inputs.upload }}
+        env:
+          CLIENT_SECRETS: ${{ secrets.YOUTUBE_CLIENT_SECRETS_JSON }}
+          TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+        run: |
+          printf '%s' "$CLIENT_SECRETS" > client_secret.json
+          printf '%s' "$TOKEN_JSON" > token.json
+
+      - name: Make the story video
+        run: |
+          if [ "$UPLOAD" = "true" ]; then
+            python -m football_stories.cli run --out-dir out --upload
+          else
+            python -m football_stories.cli run --out-dir out
+          fi
+
+      - name: Keep the video and story for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: football-story
+          path: |
+            out/final.mp4
+            out/story.json
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Save history back to main
+        if: ${{ success() && github.ref == 'refs/heads/main' }}
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          for f in story_history.json stories_upload_history.json; do
+            [ -f "$f" ] && git add "$f"
+          done
+          if git diff --staged --quiet; then
+            echo "No history changes."
+            exit 0
+          fi
+          git commit -m "chore: update stories history [skip ci]"
+          git pull --rebase --autostash origin main
+          git push origin HEAD:main

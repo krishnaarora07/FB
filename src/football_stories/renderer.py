@@ -73,6 +73,27 @@ def _speaking(spec, t: float) -> bool:
     return any(a <= t <= b for a, b in spec)
 
 
+def expand_actor(a: dict, dur: float) -> dict:
+    """Accept the compact format the story writer emits (x/move_to/pose/then_pose/expr/then_expr)
+    and turn it into explicit keyframes.  Explicit keyframe lists (path/poses/expr) pass through."""
+    a = dict(a)
+    if "path" not in a:
+        x = a.get("x", 0.5)
+        mt = a.get("move_to")
+        a["path"] = [[0, x], [max(0.3, dur * 0.85), mt]] if mt is not None else [[0, x]]
+    if "poses" not in a:
+        keys = [[0, a.get("pose", "idle")]]
+        if a.get("then_pose"):
+            keys.append([dur * 0.45, a["then_pose"]])
+        a["poses"] = keys
+    if isinstance(a.get("expr"), str) or "expr" not in a:
+        keys = [[0, a.get("expr", "neutral")]]
+        if a.get("then_expr"):
+            keys.append([dur * 0.45, a["then_expr"]])
+        a["expr"] = keys
+    return a
+
+
 class _Ball:
     @staticmethod
     def draw(frame: Image.Image, cx: float, cy: float, r: float, spin: float) -> None:
@@ -139,9 +160,10 @@ class Renderer:
 
         text = scene.get("text", "")
         lead, tail = 0.12, 0.25
-        chunks = build_chunks(text, lead, max(lead + 0.5, dur - tail), max_words=scene.get("caption_words", 3)) if text else []
+        chunks = build_chunks(text, lead, max(lead + 0.5, dur - tail), max_words=scene.get("caption_words", 3),
+                              word_times=scene.get("word_times")) if text else []
 
-        actors = scene.get("actors", [])
+        actors = [expand_actor(a, dur) for a in scene.get("actors", [])]
         states = [_ActorState() for _ in actors]
         for a, st in zip(actors, states):
             if "face" in a:

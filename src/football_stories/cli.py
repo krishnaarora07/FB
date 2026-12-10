@@ -24,7 +24,21 @@ def main(argv=None) -> int:
         else:
             s.add_argument("--scene", type=int, default=0)
             s.add_argument("--time", type=float, default=1.0)
+    r_ = sub.add_parser("run", help="news -> Gemini story -> voice -> video (-> upload)")
+    r_.add_argument("--out-dir")
+    r_.add_argument("--width", type=int, default=1080)
+    r_.add_argument("--dry-run", action="store_true", help="stop after writing story.json")
+    r_.add_argument("--silent", action="store_true", help="skip TTS (silent video, estimated caption timing)")
+    r_.add_argument("--upload", action="store_true", help="upload to YouTube (privacy from STORIES_PRIVACY, default private)")
     args = p.parse_args(argv)
+
+    if args.cmd == "run":
+        from football_pipeline.config import Settings
+        from .pipeline import default_out_dir, run
+        settings = Settings.from_env()
+        out = Path(args.out_dir) if args.out_dir else default_out_dir(settings)
+        run(settings, out, width=args.width, do_upload=args.upload, dry_run=args.dry_run, silent=args.silent)
+        return 0
 
     path = EXAMPLES / "demo.json" if args.story == "demo" else Path(args.story)
     story = json.loads(path.read_text(encoding="utf-8"))
