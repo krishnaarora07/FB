@@ -42,6 +42,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     if a.cmd == "idea":
+        if history.pull():
+            print("history synced from data branch", file=sys.stderr)
         text = idea.dumps(idea.gather())
         if a.out:
             Path(a.out).write_text(text, encoding="utf-8")

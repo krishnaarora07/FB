@@ -203,3 +203,22 @@ def test_fallback_scene_defaults_to_a_headline():
 def test_cut_beat_offsets():
     v = {"scenes": [{"start": 0}, {"start": 2.1}, {"start": 4.4}]}
     assert qa.cut_beat_errors(v, [0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5]) == [0.1, 0.1]
+
+
+def test_history_roundtrip_through_data_branch(tmp_path, monkeypatch):
+    import subprocess
+    from video_tools import history as h
+    bare = tmp_path / "bare.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+    work = tmp_path / "work"
+    subprocess.run(["git", "init", "-q", str(work)], check=True)
+    subprocess.run(["git", "-C", str(work), "-c", "user.name=t", "-c", "user.email=t@t",
+                    "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+    subprocess.run(["git", "-C", str(work), "remote", "add", "origin", str(bare)], check=True)
+    monkeypatch.chdir(work)
+    p = work / "video_history.json"
+    assert h.pull(p) is False
+    h.add({"title": "one"}, p)
+    assert h.push(p) is True
+    p.unlink()
+    assert h.pull(p) is True and h.load(p)[0]["title"] == "one"

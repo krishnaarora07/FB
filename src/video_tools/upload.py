@@ -25,5 +25,7 @@ def upload(treatment: dict, video: Path, privacy: str | None = None) -> str:
     video_id, scheduled = YouTubeUploader(settings).upload(video, topic)
     history.add({"title": treatment["title"], "format": treatment.get("format", "story"), "video_id": video_id,
                  "scheduled_for": scheduled, "style": fp.to_dict()})
+    ok = history.push(message=f"video: {treatment['title']}")
+    print("history pushed" if ok else "WARNING: history not pushed to data branch")
     print(f"Uploaded ({privacy}): https://www.youtube.com/watch?v={video_id}")
     return video_id

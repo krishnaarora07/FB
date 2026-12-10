@@ -16,7 +16,7 @@ Work in a fresh directory, `W=/tmp/video-$(date +%Y%m%d-%H%M)`. Commands run fro
 
 ## 1. Idea
 ```
-python -m video_tools.cli idea --out $W/idea.json     # news, format_due, recent_titles, recent_styles, style_suggestions
+python -m video_tools.cli idea --out $W/idea.json     # also pulls video_history.json from branch data/video-history; news, format_due, recent_titles, recent_styles, style_suggestions
 python -m video_tools.cli catalog                      # recipe cards (reference + fallback)
 ```
 Pick one story that is verifiable in the feed, not a repeat of `recent_titles`, and fits `format_due`:
@@ -88,7 +88,7 @@ python -m video_tools.cli qa --dir $W --video $W/build/final.mp4     # exit 0 re
 
 ## 7. Upload and remember
 ```
-python -m video_tools.cli upload --dir $W --video $W/build/final.mp4     # private; records history + style fingerprint
+python -m video_tools.cli upload --dir $W --video $W/build/final.mp4     # private; records history + style fingerprint and pushes video_history.json to data/video-history
 ```
 Finish with a short report: title, format, style (medium, hue, motion), duration, QA result, video id.
 If upload credentials are missing, stop after QA and report the file path instead.
