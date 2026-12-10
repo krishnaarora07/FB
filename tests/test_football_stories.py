@@ -129,3 +129,83 @@ def test_dry_run_writes_story_but_not_history(tmp_path, monkeypatch):
     assert pipeline.run(SimpleNamespace(output_dir="runs"), tmp_path / "out", dry_run=True) is None
     assert (tmp_path / "out" / "story.json").exists()
     assert writer.load_history() == []
+
+
+# ── engine upgrades ──────────────────────────────────────────────────────────
+from PIL import Image, ImageChops  # noqa: E402
+
+from football_stories import audio  # noqa: E402
+from football_stories.renderer import anticipate, apply_transition  # noqa: E402
+from football_stories.voice import mouth_envelope  # noqa: E402
+
+
+def test_anticipation_curve_dips_overshoots_and_settles():
+    xs = [anticipate(k / 100) for k in range(101)]
+    assert xs[0] == 0 and xs[-1] == 1
+    assert min(xs) < -0.05          # anticipation: moves the wrong way first
+    assert max(xs) > 1.02           # overshoot past the target
+    assert anticipate(-1) == 0 and anticipate(2) == 1
+
+
+@pytest.mark.parametrize("kind", ["whip", "flash", "iris", "zoom"])
+def test_transitions_end_exactly_on_the_new_scene(kind):
+    prev, cur = Image.new("RGB", (90, 160), (200, 30, 30)), Image.new("RGB", (90, 160), (30, 30, 200))
+    mid = apply_transition(kind, prev, cur, 0.5)
+    assert mid.size == cur.size and mid.tobytes() != cur.tobytes()   # something visible happens mid-way
+    assert ImageChops.difference(apply_transition(kind, prev, cur, 1.0), cur).getbbox() is None
+
+
+def test_frames_are_a_pure_function_of_time(tmp_path):
+    story = writer.sanitize_story(RAW, NEWS)
+    for s in story["scenes"]:
+        s["duration"] = 1.0
+    a, b = tmp_path / "a.png", tmp_path / "b.png"
+    Renderer(story, width=180).render_still(0, 0.6, a)
+    Renderer(story, width=180).render_still(0, 0.6, b)
+    assert a.read_bytes() == b.read_bytes()
+
+
+def test_sound_events_follow_the_story():
+    story = writer.sanitize_story(RAW, NEWS)
+    for s in story["scenes"]:
+        s["duration"] = 2.0
+    ev = audio.sound_events(story)
+    assert ev == sorted(ev) and all(n in audio.SFX for _, n, _ in ev)
+    assert any(n in ("thump", "hit") for _, n, _ in ev)   # the impact scene gets a hit
+    assert sum(1 for _, n, _ in ev if n == "whoosh") >= 1
+
+
+def test_make_tracks_lengths_match_the_video(tmp_path):
+    story = writer.sanitize_story(RAW, NEWS)
+    sfx, music = audio.make_tracks(story, tmp_path, 8.0)
+    import wave
+    for p in (sfx, music):
+        with wave.open(str(p)) as w:
+            assert w.getframerate() == audio.SR and w.getnframes() == pytest.approx(9 * audio.SR, abs=2)
+
+
+@needs_ffmpeg
+def test_mouth_envelope_tracks_the_voice(tmp_path):
+    wav = tmp_path / "v.wav"   # 1s tone, 1s silence
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=220:d=1",
+                    "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono", "-filter_complex",
+                    "[0:a][1:a]concat=n=2:v=0:a=1[a]", "-map", "[a]", "-t", "2", str(wav)], check=True)
+    env = mouth_envelope(wav)
+    assert len(env) >= 55
+    assert sum(env[3:27]) / 24 > 0.6 and sum(env[36:56]) / 20 < 0.1
+    silent = tmp_path / "s.wav"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono", "-t", "1", str(silent)], check=True)
+    assert mouth_envelope(silent) == []        # silence -> caller keeps the synthetic flap
+
+
+@needs_ffmpeg
+def test_full_audio_mix_voice_music_sfx(tmp_path):
+    story = writer.sanitize_story(RAW, NEWS)
+    voice = build_voiceover(story, tmp_path / "v", SilentBackend())
+    r = Renderer(story, width=180, fps=10)
+    sfx, music = audio.make_tracks(story, tmp_path / "a", sum(r.durations))
+    out = r.render(tmp_path / "mix.mp4", voice=voice, music=music, sfx=sfx)
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(out)],
+                           capture_output=True, text=True, check=True).stdout.split()
+    assert sorted(probe) == ["audio", "video"]
+    assert _wav_duration(out) == pytest.approx(sum(r.durations), abs=0.3)

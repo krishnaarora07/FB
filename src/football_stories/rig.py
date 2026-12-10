@@ -92,6 +92,7 @@ def draw_character(
     t: float,
     facing: int,
     scale: float,
+    mouth: float | None = None,
 ) -> tuple[Image.Image, int, int]:
     """Return (rgba image at final resolution, feet_x_in_image, feet_y_in_image)."""
     s = scale * SS
@@ -198,9 +199,10 @@ def draw_character(
         sp = (shoulder_base[0] + nrm[0] * sx_off * (1 if side == "f" else 1) * 0.0 + (sx_off * 0.0),
               shoulder_base[1])
         # shoulders sit on the side of the torso nearest their direction
-        sp = (shoulder_base[0] + nrm[0] * (hw_sh - 12) * (1 if side == "f" else -1),
-              shoulder_base[1] + nrm[1] * (hw_sh - 12) * (1 if side == "f" else -1))
         ua = pose["a_" + side]
+        rise = 16 * max(0.0, min(1.0, (abs(ua) - 50) / 90))   # shoulder lifts with the arm
+        sp = (shoulder_base[0] + nrm[0] * (hw_sh - 12) * (1 if side == "f" else -1) + axis[0] * rise,
+              shoulder_base[1] + nrm[1] * (hw_sh - 12) * (1 if side == "f" else -1) + axis[1] * rise)
         la = ua + pose["e_" + side]
         elbow = (sp[0] + dir_(ua, ARM)[0], sp[1] + dir_(ua, ARM)[1])
         hand = (elbow[0] + dir_(la, ARM)[0], elbow[1] + dir_(la, ARM)[1])
@@ -282,7 +284,7 @@ def draw_character(
     my = 40
     mx = face_x
     if speaking and e not in ("shock",):
-        o = 0.35 + 0.65 * abs(math.sin(t * 13))
+        o = 0.12 + 0.88 * max(0.0, min(1.0, mouth)) if mouth is not None else 0.35 + 0.65 * abs(math.sin(t * 13))
         c = H(mx, my)
         w, h = 34, 10 + 26 * o
         d.ellipse([c[0] - w * s / 2, c[1] - h * s / 2, c[0] + w * s / 2, c[1] + h * s / 2],

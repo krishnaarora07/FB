@@ -46,6 +46,25 @@ def fit_word_times(script_words: list[str], spoken: list[tuple[float, float]], d
     return out
 
 
+def mouth_envelope(wav: Path, hz: int = 30) -> list[float]:
+    """Loudness per 1/hz second, normalised 0..1 -- drives the mouth so lips follow the real voice."""
+    import numpy as np
+    raw = subprocess.run([_ffmpeg(), "-loglevel", "error", "-i", str(wav), "-f", "s16le", "-ac", "1", "-ar", "16000", "-"],
+                         capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
+    win = 16000 // hz
+    n = len(x) // win
+    if n == 0:
+        return []
+    rms = np.sqrt((x[: n * win].reshape(n, win) ** 2).mean(axis=1))
+    peak = float(np.percentile(rms, 95))
+    if peak < 1e-4:
+        return []      # silence: caller keeps the synthetic mouth flap
+    env = np.clip(rms / peak, 0, 1)
+    env = np.convolve(env, [0.25, 0.5, 0.25], mode="same")   # smooth so the mouth doesn't flutter
+    return [round(float(v), 3) for v in env]
+
+
 def _pad_wav(src: Path, dst: Path, total: float) -> None:
     subprocess.run(
         [_ffmpeg(), "-y", "-loglevel", "error", "-i", str(src), "-af",
@@ -68,6 +87,9 @@ def build_voiceover(story: dict, workdir: Path, backend: VoiceBackend) -> Path:
         scene["word_times"] = [(a + LEAD, b + LEAD) for a, b in fit_word_times(script_words, spoken, dur)]
         out = workdir / f"scene_{i:02d}.wav"
         _pad_wav(raw, out, total)
+        env = mouth_envelope(out)
+        if env:
+            scene["mouth"], scene["mouth_hz"] = env, 30
         padded.append(out)
         print(f"  voice scene {i + 1}/{len(story['scenes'])}: {total:.1f}s", flush=True)
 

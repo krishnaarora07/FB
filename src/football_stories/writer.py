@@ -202,12 +202,14 @@ def sanitize_story(raw: dict, news: list | None = None) -> dict:
         if not any(a["speaking"] for a in actors):
             actors[0]["speaking"] = True  # someone must visibly talk
         impact = bool(sc.get("impact"))
+        n_scene = len(scenes)
         scenes.append({
+            "transition": "cut" if n_scene == 0 else ("flash" if impact else TRANSITIONS[n_scene % len(TRANSITIONS)]),
             "bg": _pick(sc.get("bg"), BACKGROUNDS, "stadium"),
             "tint": _pick(sc.get("tint"), TINTS, "none"),
             "text": text,
             "actors": actors,
-            "camera": {"zoom_from": 1.0, "zoom_to": 1.1 if impact else 1.06, "fy": 0.6, "shake": 10 if impact else 0},
+            "camera": camera_for(n_scene, impact),
         })
     if len(scenes) < MIN_SCENES:
         raise ValueError(f"Story has only {len(scenes)} usable scenes (need {MIN_SCENES}+)")
@@ -226,6 +228,21 @@ def sanitize_story(raw: dict, news: list | None = None) -> dict:
     if news is not None:
         story["citation_ok"] = _citation_ok(story["source_headline"], news)
     return story
+
+
+TRANSITIONS = ("whip", "iris", "zoom", "whip")
+
+
+def camera_for(n: int, impact: bool) -> dict:
+    """Vary the camera: push in, pull back, pan, follow, so no two neighbouring scenes feel alike."""
+    if impact:
+        return {"zoom_from": 1.0, "zoom_to": 1.12, "fy": 0.6, "shake": 10}
+    return [
+        {"zoom_from": 1.0, "zoom_to": 1.08, "fy": 0.6},                                         # push in
+        {"zoom_from": 1.12, "zoom_to": 1.0, "fy": 0.6},                                         # pull back
+        {"zoom_from": 1.06, "zoom_to": 1.06, "fx_from": 0.4, "fx_to": 0.6, "fy": 0.6},          # slow pan
+        {"zoom_from": 1.04, "zoom_to": 1.12, "fy": 0.6, "follow": 0},                           # follow the lead
+    ][n % 4]
 
 
 def _citation_ok(headline: str, news: list) -> bool:

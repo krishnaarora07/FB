@@ -9,6 +9,7 @@ from pathlib import Path
 
 from football_pipeline.config import Settings
 
+from .audio import make_tracks
 from .renderer import Renderer
 from .voice import SilentBackend, build_voiceover
 from .writer import load_history, narration, save_history, write_story
@@ -72,7 +73,9 @@ def run(settings: Settings, out_dir: Path, width: int = 1080, do_upload: bool = 
     (out_dir / "story.json").write_text(json.dumps(story, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print("4/4 Animating...")
-    video = Renderer(story, width=width).render(out_dir / "final.mp4", voice=voice)
+    renderer = Renderer(story, width=width)
+    sfx, music = make_tracks(story, out_dir / "audio", sum(renderer.durations))
+    video = renderer.render(out_dir / "final.mp4", voice=voice, music=music, sfx=sfx)
     print(f"  Video: {video.resolve()}")
 
     if do_upload:

@@ -55,18 +55,26 @@ def _room(W, H, rnd):
     return img
 
 
-def _crowd(d, W, y0, y1, rnd, density=1.0):
+def crowd_rows(W, H, seed=3):
+    """Crowd heads as separate transparent strips so the renderer can bob each row independently."""
+    rnd = random.Random(seed)
     palette = [(200, 60, 60), (60, 110, 200), (240, 200, 60), (230, 230, 235), (50, 160, 100), (180, 90, 190)]
-    rows = 7
+    y0, y1, rows = int(H * 0.25), int(H * 0.45), 7
+    out = []
     for r in range(rows):
         y = y0 + (y1 - y0) * r / rows
-        step = W // (22 + r * 2)
+        step = max(8, W // (22 + r * 2))
+        rad = step // 2 + 2
+        strip = Image.new("RGBA", (W, rad * 2 + 10), (0, 0, 0, 0))
+        d = ImageDraw.Draw(strip)
+        cy = rad + 6
         for x in range(-step, W + step, step):
             xx = x + (r % 2) * step // 2 + rnd.randint(-3, 3)
             c = rnd.choice(palette)
-            rad = step // 2 + 2
-            d.ellipse([xx - rad, y - rad, xx + rad, y + rad], fill=(238, 214, 190))
-            d.pieslice([xx - rad, y - rad - 4, xx + rad, y + rad], 180, 360, fill=c)
+            d.ellipse([xx - rad, cy - rad, xx + rad, cy + rad], fill=(238, 214, 190, 255))
+            d.pieslice([xx - rad, cy - rad - 4, xx + rad, cy + rad], 180, 360, fill=c + (255,))
+        out.append((strip, int(y - cy)))
+    return out
 
 
 def _stadium(W, H, rnd):
@@ -75,7 +83,6 @@ def _stadium(W, H, rnd):
     d = ImageDraw.Draw(img)
     # stands
     d.rectangle([0, int(H * 0.22), W, int(H * 0.46)], fill=(54, 58, 82))
-    _crowd(d, W, int(H * 0.25), int(H * 0.45), rnd)
     d.rectangle([0, int(H * 0.455), W, int(H * 0.475)], fill=(30, 32, 48))
     # floodlights
     for fx in (0.12, 0.88):
@@ -168,8 +175,9 @@ TINTS = {
 }
 
 
-def render_background(name: str, W: int, H: int, seed: int = 7) -> tuple[Image.Image, float]:
+def render_background(name: str, W: int, H: int, seed: int = 7) -> tuple[Image.Image, float, list]:
+    """Return (static background, ground line as fraction of H, animated crowd rows or [])."""
     if name not in BACKGROUNDS:
         raise ValueError(f"Unknown background '{name}'. Choose from: {', '.join(BACKGROUNDS)}")
     fn, ground = BACKGROUNDS[name]
-    return fn(W, H, random.Random(seed)), ground
+    return fn(W, H, random.Random(seed)), ground, (crowd_rows(W, H, seed) if name == "stadium" else [])
