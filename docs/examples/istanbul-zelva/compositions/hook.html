@@ -1,0 +1,38 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),sans-serif;}
+.sh{position:absolute;inset:0;overflow:hidden;opacity:0}
+.tag{position:absolute;font-family:'Montserrat',sans-serif;font-weight:900;color:#f6e6d0;-webkit-text-stroke:7px #14090a;paint-order:stroke fill;text-shadow:6px 8px 0 rgba(0,0,0,.45);text-align:center}
+</style>
+<div id="root" data-composition-id="hook" data-width="1080" data-height="1920">
+  <div class="clip" id="hook-c1" data-start="0" data-duration="4.781"><div id="hook-cam" style="position:absolute;inset:0">
+    <div class="sh" id="hook-s1"><div id="hook-bg1"></div><div id="hook-rays1"></div><div id="hook-sb"></div><div class="tag" style="left:110px;width:700px;top:300px;font-size:92px;color:#f2b705;white-space:nowrap">ISTANBUL 2005</div><div class="tag" style="left:110px;width:700px;top:420px;font-size:36px;letter-spacing:.12em;white-space:nowrap">CHAMPIONS LEAGUE FINAL</div></div>
+    <div class="sh" id="hook-s2"><div id="hook-bg2"></div><div id="hook-rays2"></div><div id="hook-fan"></div></div>
+  </div></div>
+  <div class="clip" id="hook-c2" data-start="0" data-duration="4.781"><div id="hook-filmw" style="position:absolute;inset:0"></div></div>
+</div>
+<script>
+const S = Kit.scene("hook");
+const tl = gsap.timeline({ paused: true });
+const W = (re, d) => (S.words.find(w => re.test(w.text)) || S.wordAt(d)).start;
+const FX = Kit.fx, SET = Kit.sets, SP = { skin: "#ee8f80" };
+
+document.getElementById("hook-bg1").innerHTML = SET.stadium("hk1", { seed: 3 });
+document.getElementById("hook-rays1").innerHTML = FX.rays("hk1", { n: 4, op: .55 });
+document.getElementById("hook-sb").innerHTML = SET.scorebar("hk", 110, 560, 700, "MILAN", "LIVERPOOL", 3, 0, "HT 45:00", "#d32f2f", "#c8102e", 1.1);
+document.getElementById("hook-bg2").innerHTML = SET.stadium("hk2", { seed: 8 });
+document.getElementById("hook-rays2").innerHTML = FX.rays("hk2", { n: 3, op: .45, seed: 9 });
+Kit.mountInk("#hook-fan", "fan", { skin: "#ee8f80", hair: "#2a1b17", hairStyle: "messy", coat: "#b3262d", collar: "#f1ead8", emotion: "worried", droop: 10, nose: 1 }, { x: 150, y: 300, scale: 1.6 });
+FX.shot(tl, "#hook-s1", 0, 2.3, { push: 1.08, origin: "50% 30%" });
+FX.shot(tl, "#hook-s2", 2.3, S.duration, { push: 1.09, whip: 1 });
+tl.fromTo("#hook-s2", { filter: "blur(20px)" }, { filter: "blur(0px)", duration: .26, ease: "power2.out", immediateRender: false }, 2.3);
+tl.fromTo("#hook-sb", { y: -60, opacity: 1 }, { y: 0, opacity: 1, duration: .45, ease: "back.out(1.6)" }, .15);
+Kit.shake(tl, "#hook-sb", W(/three-nil/i, 4), 10, .35, 3);
+Kit.blinks(tl, "fan", S.duration, 3); Kit.express(tl, "fan", 2.6, "shock"); Kit.look(tl, "fan", 2.5, .6, -.4); Kit.look(tl, "fan", 3.6, -.5, .2);
+Kit.bob(tl, "fan", S.beats.filter(b => b > 2.5), 8);
+
+document.getElementById("hook-filmw").innerHTML = FX.film("hook");
+FX.grainBoil(tl, "hook", S.duration);
+window.__timelines["hook"] = tl;
+</script>
+</template>

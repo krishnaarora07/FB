@@ -15,10 +15,13 @@
 
   /** Stadium at night: dark sky, floodlights, crowd bokeh, pitch with stripes, ad boards. */
   function stadium(u, o) {
-    o = Object.assign({ seed: 3, crowd: ["#e5262b", "#ffffff", "#2b59d6", "#ffd23f"], pitch: "#2f9e44", h: 1920 }, o || {});
-    const lights = [150, 420, 690, 960].map((x) => `<div style="position:absolute;left:${x - 70}px;top:60px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,#fff 0%,rgba(255,255,255,.7) 30%,transparent 70%)"></div>`).join("");
-    const stripes = Array.from({ length: 8 }, (_, i) => `<div style="position:absolute;left:0;right:0;top:${i * 60}px;height:30px;background:rgba(255,255,255,.05)"></div>`).join("");
-    return `<div id="${u}-stadium" style="position:absolute;left:0;top:0;width:1080px;height:${o.h}px;overflow:hidden;background:linear-gradient(#070b1d 0%,#0e1740 45%,#16224f 70%)">
+    o = Object.assign({ seed: 3, crowd: ["#e8956f", "#dcc3bd", "#6c83b0", "#f4c27a", "#aa633d"], pitch: "#3f7f55", h: 1920, sky: "linear-gradient(#10182e 0%,#1d2e48 35%,#2d4878 60%,#c9806a 100%)" }, o || {});
+    const lights = [150, 420, 690, 960].map((x) => `<div style="position:absolute;left:${x - 70}px;top:60px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,#fff6e0 0%,rgba(255,226,170,.7) 30%,transparent 70%)"></div>`).join("");
+    // perspective mowing stripes + lines on the pitch (vanishing point above the horizon)
+    let st = ""; const vx = 540, hy = -300, H0 = 1110;
+    for (let i = -6; i < 7; i++) { const x0 = vx + i * 200, x1 = vx + i * 60; if (i % 2) st += `<path d="M${x0 - 100} ${H0} L${x0 + 100} ${H0} L${x1 + 30} 0 L${x1 - 30} 0Z" fill="rgba(0,0,0,.10)"/>`; }
+    const stripes = `<svg width="1080" height="1110" viewBox="0 0 1080 1110" style="position:absolute;left:0;top:0">${st}<path d="M-200 520 L1280 520" stroke="rgba(255,255,255,.45)" stroke-width="8"/><path d="M-120 860 L1200 860" stroke="rgba(255,255,255,.35)" stroke-width="12"/><ellipse cx="540" cy="700" rx="360" ry="90" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="8"/></svg>`;
+    return `<div id="${u}-stadium" style="position:absolute;left:0;top:0;width:1080px;height:${o.h}px;overflow:hidden;background:${o.sky}">
       ${lights}
       <div id="${u}-crowd" style="position:absolute;left:0;top:240px;width:1080px;height:520px">${bokeh(o.seed, 1080, 520, 190, o.crowd, 12, 34, .9)}</div>
       <div style="position:absolute;left:0;right:0;top:720px;height:60px;background:#0a1030"></div>
@@ -73,11 +76,38 @@
   /** Scoreboard bar: teams, score, minute. */
   function scorebar(u, x, y, w, a, b, sa, sb, min, ca, cb, k) {
     k = k || 1;
-    return `<div id="${u}-sb" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${130 * k}px;background:linear-gradient(#1d3fa8,#102a78);border:6px solid #fff;border-radius:16px;display:flex;align-items:center;justify-content:space-between;padding:0 ${28 * k}px;box-sizing:border-box;color:#fff;font-family:'Archivo Black',sans-serif">
-      <div style="display:flex;align-items:center;gap:${14 * k}px"><i style="display:block;width:${44 * k}px;height:${44 * k}px;border-radius:50%;background:${ca}"></i><span style="font-size:${Math.max(28, 34 * k)}px">${a}</span></div>
-      <div style="text-align:center"><div style="font-size:${62 * k}px;line-height:1"><span id="${u}-sa">${sa}</span> - <span id="${u}-sbn">${sb}</span></div><div style="font:700 ${Math.max(28, 26 * k)}px Oswald,sans-serif;opacity:.85">${min}</div></div>
-      <div style="display:flex;align-items:center;gap:${14 * k}px"><span style="font-size:${Math.max(28, 34 * k)}px">${b}</span><i style="display:block;width:${44 * k}px;height:${44 * k}px;border-radius:50%;background:${cb}"></i></div></div>`;
+    const fs = Math.max(30, 34 * k), dot = 40 * k, nw = "white-space:nowrap;";
+    return `<div id="${u}-sb" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${150 * k}px;background:linear-gradient(#1d3fa8,#102a78);border:6px solid #fff;border-radius:18px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;column-gap:${16 * k}px;padding:0 ${22 * k}px;box-sizing:border-box;color:#fff;font-family:'Archivo Black',sans-serif;${nw}overflow:hidden">
+      <div style="display:flex;align-items:center;gap:${10 * k}px;justify-content:flex-start;${nw}"><i style="flex:none;display:block;width:${dot}px;height:${dot}px;border-radius:50%;background:${ca}"></i><span style="font-size:${fs}px">${a}</span></div>
+      <div style="text-align:center;${nw}"><div style="font-size:${58 * k}px;line-height:1;${nw}"><span id="${u}-sa">${sa}</span><span style="opacity:.7;padding:0 ${8 * k}px">-</span><span id="${u}-sbn">${sb}</span></div><div style="font:700 ${Math.max(26, 24 * k)}px Oswald,sans-serif;opacity:.85;margin-top:${4 * k}px;${nw}">${min}</div></div>
+      <div style="display:flex;align-items:center;gap:${10 * k}px;justify-content:flex-end;${nw}"><span style="font-size:${fs}px">${b}</span><i style="flex:none;display:block;width:${dot}px;height:${dot}px;border-radius:50%;background:${cb}"></i></div></div>`;
   }
 
-  Kit.sets = { bokeh, stadium, room, window: window_, brick, splatter, tv, scorebar };
+
+  /** Golden/blue-hour outdoor: sky, sun glow, hill silhouettes, tree masses, ground. */
+  function dusk(u, o) {
+    o = Object.assign({ seed: 4, sky: ["#1d2e48", "#6c83b0", "#f0a77c"], ground: "#34442c", sun: [740, 760], h: 1920 }, o || {});
+    const r = Kit.rng(o.seed); let hills = "", trees = "";
+    [["#3b4f6e", 880, 70], ["#2c3d57", 960, 90]].forEach(([c, y, a], k) => {
+      let d = `M0 ${y}`; for (let x = 0; x <= 1080; x += 90) d += ` L${x} ${(y - r() * a).toFixed(0)}`; d += ` L1080 1100 L0 1100Z`;
+      hills += `<path d="${d}" fill="${c}"/>`;
+    });
+    for (let i = 0; i < 16; i++) { const x = r() * 1080, y = 840 + r() * 130, rad = 50 + r() * 70; trees += `<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${rad.toFixed(0)}" ry="${(rad * 1.2).toFixed(0)}" fill="${Kit.shade(o.ground, -.25 + r() * .3)}" opacity=".95"/>`; }
+    return `<div id="${u}-dusk" style="position:absolute;left:0;top:0;width:1080px;height:${o.h}px;overflow:hidden;background:linear-gradient(${o.sky[0]} 0%,${o.sky[1]} 45%,${o.sky[2]} 62%,${o.ground} 62.1%,${Kit.shade(o.ground, -.4)} 100%)">
+      <div style="position:absolute;left:${o.sun[0] - 300}px;top:${o.sun[1] - 300}px;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(255,236,190,.95),rgba(255,190,120,.5) 35%,transparent 70%)"></div>
+      <svg width="1080" height="1200" viewBox="0 0 1080 1200" style="position:absolute;left:0;top:300px">${hills}${trees}</svg></div>`;
+  }
+
+  /** Interior at blue hour: wall, big warm window grid, floor. */
+  function hall(u, o) {
+    o = Object.assign({ wall: ["#2d4878", "#1d2e48"], glow: "#f4b27a", h: 1920 }, o || {});
+    return `<div id="${u}-hall" style="position:absolute;left:0;top:0;width:1080px;height:${o.h}px;overflow:hidden;background:linear-gradient(${o.wall[0]},${o.wall[1]})">
+      <div style="position:absolute;left:250px;top:150px;width:580px;height:820px;border-radius:290px 290px 8px 8px;background:radial-gradient(ellipse at 50% 70%,#fff0cf,${o.glow} 45%,${Kit.shade(o.glow, -.25)});border:16px solid #2c2024;box-shadow:0 0 260px 90px rgba(244,178,122,.5);overflow:hidden">
+        <div style="position:absolute;left:274px;top:0;width:8px;height:100%;background:#2c2024"></div><div style="position:absolute;left:0;top:300px;width:100%;height:8px;background:#2c2024"></div>
+        <div style="position:absolute;left:0;top:0;width:100%;height:100%;background:linear-gradient(100deg,transparent 55%,rgba(40,20,40,.35))"></div></div>
+      <div style="position:absolute;left:0;right:0;top:1240px;bottom:0;background:linear-gradient(#3a2f3a,#1a1520)"></div>
+      <div style="position:absolute;left:0;right:0;top:1226px;height:20px;background:#5a4650"></div></div>`;
+  }
+
+  Kit.sets = { dusk, hall, bokeh, stadium, room, window: window_, brick, splatter, tv, scorebar };
 })();

@@ -1,0 +1,45 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),sans-serif;}
+.sh{position:absolute;inset:0;overflow:hidden;opacity:0}
+.tag{position:absolute;font-family:'Montserrat',sans-serif;font-weight:900;color:#f6e6d0;-webkit-text-stroke:7px #14090a;paint-order:stroke fill;text-shadow:6px 8px 0 rgba(0,0,0,.45);text-align:center}
+</style>
+<div id="root" data-composition-id="halftime" data-width="1080" data-height="1920">
+  <div class="clip" id="halftime-c1" data-start="0" data-duration="5.935"><div id="halftime-cam" style="position:absolute;inset:0">
+    <div class="sh" id="ht-s1"><div id="ht-bg1"></div><div id="ht-rays1"></div><div id="ht-a" style="filter:url(#ht-boil)"></div></div>
+    <div class="sh" id="ht-s2"><div id="ht-bg2"></div><div id="ht-rays2"></div><div id="ht-sb"></div></div>
+    <div class="sh" id="ht-s3"><div id="ht-bg3"></div><div id="ht-rays3"></div><div id="ht-b" style="filter:url(#ht-boil)"></div></div>
+  </div></div>
+  <div class="clip" id="halftime-c2" data-start="0" data-duration="5.935"><div id="halftime-filmw" style="position:absolute;inset:0"></div></div>
+</div>
+<script>
+const S = Kit.scene("halftime");
+const tl = gsap.timeline({ paused: true });
+const W = (re, d) => (S.words.find(w => re.test(w.text)) || S.wordAt(d)).start;
+const FX = Kit.fx, SET = Kit.sets, SP = { skin: "#ee8f80" };
+
+document.getElementById("ht-bg1").innerHTML = SET.hall("ht1");
+document.getElementById("ht-rays1").innerHTML = FX.rays("ht1", { n: 5, op: .6, angle: -18 }) + FX.boilDef("ht-boil", 4);
+document.getElementById("ht-bg2").innerHTML = SET.dusk("ht2", { seed: 2 });
+document.getElementById("ht-rays2").innerHTML = FX.rays("ht2", { n: 3, op: .4 });
+document.getElementById("ht-sb").innerHTML = SET.scorebar("hts", 110, 640, 700, "MILAN", "LIVERPOOL", 3, 0, "HALF-TIME", "#d32f2f", "#c8102e", 1.15);
+document.getElementById("ht-bg3").innerHTML = SET.hall("ht3", { wall: ["#3a4f7e", "#16233f"] });
+document.getElementById("ht-rays3").innerHTML = FX.rays("ht3", { n: 4, op: .5, angle: -10, seed: 14 });
+Kit.mountInk("#ht-a", "pa", { skin: "#e8896f", hair: "#d9d9d9", hairStyle: "slick", coat: "#29365e", emotion: "sad", droop: 22, nose: 1.2, stubble: false }, { x: 230, y: 760, scale: 1.0 });
+Kit.mountInk("#ht-b", "pb", { skin: "#ee8f80", hair: "#1c1416", hairStyle: "messy", coat: "#b3262d", emotion: "sad", droop: 20, nose: 1.1 }, { x: 150, y: 340, scale: 1.6 });
+FX.shot(tl, "#ht-s1", 0, 2.3, { push: 1.1, origin: "50% 60%" });
+FX.shot(tl, "#ht-s2", 2.3, 4.1, { push: 1.06, whip: -1 });
+FX.shot(tl, "#ht-s3", 4.1, S.duration, { push: 1.1, whip: 1 });
+tl.fromTo("#ht-s2", { filter: "blur(18px)" }, { filter: "blur(0px)", duration: .24, immediateRender: false }, 2.3);
+tl.fromTo("#ht-s3", { filter: "blur(18px)" }, { filter: "blur(0px)", duration: .24, immediateRender: false }, 4.1);
+tl.fromTo("#ht-a", { y: 90, opacity: 0 }, { y: 0, opacity: 1, duration: .5, ease: "back.out(1.5)" }, .1);
+tl.fromTo("#ht-sb", { scale: 1.5, opacity: 0 }, { scale: 1, opacity: 1, duration: .35, ease: "power4.out", immediateRender: false }, 2.35);
+Kit.shake(tl, "#ht-sb", W(/three/i, 8), 12, .4, 6);
+Kit.blinks(tl, "pa", 2.3, 4); Kit.blinks(tl, "pb", S.duration, 5); Kit.look(tl, "pa", .6, .5, .6); Kit.look(tl, "pb", 4.3, -.4, .5);
+FX.boil(tl, "ht-boil", S.duration); Kit.bob(tl, "pb", S.beats.filter(b => b > 4.2), 7);
+
+document.getElementById("halftime-filmw").innerHTML = FX.film("halftime");
+FX.grainBoil(tl, "halftime", S.duration);
+window.__timelines["halftime"] = tl;
+</script>
+</template>

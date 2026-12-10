@@ -1,0 +1,36 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),sans-serif;}
+.sh{position:absolute;inset:0;overflow:hidden;opacity:0}
+.tag{position:absolute;font-family:'Montserrat',sans-serif;font-weight:900;color:#f6e6d0;-webkit-text-stroke:7px #14090a;paint-order:stroke fill;text-shadow:6px 8px 0 rgba(0,0,0,.45);text-align:center}
+</style>
+<div id="root" data-composition-id="end" data-width="1080" data-height="1920">
+  <div class="clip" id="end-c1" data-start="0" data-duration="5.165"><div id="end-cam" style="position:absolute;inset:0">
+    <div class="sh" id="en-s1"><div id="en-bg1"></div><div id="en-rays1"></div><div class="tag" style="left:130px;width:660px;top:320px;font-size:70px;color:#f2b705">25 MAY 2005</div><svg id="en-cup" viewBox="0 0 200 260" width="380" height="494" style="position:absolute;left:270px;top:520px"><g stroke="#1c1013" stroke-width="7" stroke-linejoin="round" fill="#f2b705"><path d="M50 20H150V90C150 130 125 150 100 150C75 150 50 130 50 90Z"/><path d="M50 40C10 40 10 100 55 105M150 40C190 40 190 100 145 105" fill="none"/><path d="M88 150H112V200H88Z"/><path d="M60 200H140L150 240H50Z" fill="#c9971c"/></g><path d="M70 36V86" stroke="#fff6d0" stroke-width="9" opacity=".6" stroke-linecap="round"/></svg></div>
+    <div class="sh" id="en-s2"><div id="en-bg2"></div><div id="en-rays2"></div><div class="tag" style="left:130px;width:660px;top:400px;font-size:100px;line-height:1.05">The Miracle<br><span style="color:#f2b705">of Istanbul</span></div></div>
+  </div></div>
+  <div class="clip" id="end-c2" data-start="0" data-duration="5.165"><div id="end-filmw" style="position:absolute;inset:0"></div></div>
+</div>
+<script>
+const S = Kit.scene("end");
+const tl = gsap.timeline({ paused: true });
+const W = (re, d) => (S.words.find(w => re.test(w.text)) || S.wordAt(d)).start;
+const FX = Kit.fx, SET = Kit.sets, SP = { skin: "#ee8f80" };
+
+document.getElementById("en-bg1").innerHTML = SET.stadium("en1", { seed: 61 });
+document.getElementById("en-rays1").innerHTML = FX.rays("en1", { n: 6, op: .75, color: "255,226,170", seed: 3 });
+document.getElementById("en-bg2").innerHTML = SET.dusk("en2", { seed: 63, sky: ["#14213d", "#6c83b0", "#f4a87c"] });
+document.getElementById("en-rays2").innerHTML = FX.rays("en2", { n: 5, op: .65, seed: 5 });
+const m = W(/miracle/i, 9);
+FX.shot(tl, "#en-s1", 0, m - .2, { push: 1.08 });
+FX.shot(tl, "#en-s2", m - .2, S.duration, { push: 1.07, whip: 1 });
+tl.fromTo("#en-s2", { filter: "blur(18px)" }, { filter: "blur(0px)", duration: .24, immediateRender: false }, m - .2);
+tl.fromTo("#en-cup", { y: 200, opacity: 0, rotation: -8 }, { y: 0, opacity: 1, rotation: 0, duration: .6, ease: "back.out(1.6)" }, .2);
+tl.fromTo("#en-s2 .tag", { scale: 1.5, opacity: 0, rotation: -5 }, { scale: 1, opacity: 1, rotation: -2, duration: .4, ease: "power4.out", immediateRender: false }, m - .15);
+Kit.beatPulse(tl, "#en-cup", S.beats, .04, .8);
+
+document.getElementById("end-filmw").innerHTML = FX.film("end");
+FX.grainBoil(tl, "end", S.duration);
+window.__timelines["end"] = tl;
+</script>
+</template>

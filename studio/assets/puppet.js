@@ -101,7 +101,7 @@
     while (t < total - .3) {
       ["L", "R"].forEach((s) => {
         tl.to(`#${u}-lid${s}`, { y: 0, duration: .07, ease: "none" }, t);
-        tl.to(`#${u}-lid${s}`, { y: -90, duration: .09, ease: "none" }, t + .09);
+        tl.to(`#${u}-lid${s}`, { y: (window.Kit._open || {})[u] ?? -90, duration: .09, ease: "none" }, t + .09);
       });
       t += 2.4 + r() * 1.6;
     }

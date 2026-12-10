@@ -1,0 +1,58 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),sans-serif;}
+.sh{position:absolute;inset:0;overflow:hidden;opacity:0}
+.tag{position:absolute;font-family:'Montserrat',sans-serif;font-weight:900;color:#f6e6d0;-webkit-text-stroke:7px #14090a;paint-order:stroke fill;text-shadow:6px 8px 0 rgba(0,0,0,.45);text-align:center}
+</style>
+<div id="root" data-composition-id="comeback" data-width="1080" data-height="1920">
+  <div class="clip" id="comeback-c1" data-start="0" data-duration="5.935"><div id="comeback-cam" style="position:absolute;inset:0">
+    <div class="sh" id="cb-s1"><div id="cb-bg0"></div><div id="cb-rays0"></div><div id="cb-sb"></div><div class="tag" style="left:130px;width:660px;top:300px;font-size:84px;color:#f2b705">SIX MINUTES</div></div>
+    <div class="sh" id="cb-s2"><div id="cb-bg1"></div><div id="cb-rays1"></div><div id="cb-p1" style="filter:url(#cb-boil)"></div><div class="tag" id="cb-tx1" style="left:130px;width:660px;top:300px;font-size:84px;color:#f2b705"></div><div class="tag" id="cb-nm1" style="left:130px;width:660px;top:395px;font-size:50px"></div></div>
+    <div class="sh" id="cb-s3"><div id="cb-bg2"></div><div id="cb-rays2"></div><div id="cb-p2" style="filter:url(#cb-boil)"></div><div class="tag" id="cb-tx2" style="left:130px;width:660px;top:300px;font-size:84px;color:#f2b705"></div><div class="tag" id="cb-nm2" style="left:130px;width:660px;top:395px;font-size:50px"></div></div>
+    <div class="sh" id="cb-s4"><div id="cb-bg3"></div><div id="cb-rays3"></div><div id="cb-p3" style="filter:url(#cb-boil)"></div><div class="tag" id="cb-tx3" style="left:130px;width:660px;top:300px;font-size:84px;color:#f2b705"></div><div class="tag" id="cb-nm3" style="left:130px;width:660px;top:395px;font-size:50px"></div></div>
+    <div class="sh" id="cb-s5"><div id="cb-bg4"></div><div id="cb-rays4"></div><div id="cb-sb2"></div></div>
+  </div></div>
+  <div class="clip" id="comeback-c2" data-start="0" data-duration="5.935"><div id="comeback-filmw" style="position:absolute;inset:0"></div></div>
+</div>
+<script>
+const S = Kit.scene("comeback");
+const tl = gsap.timeline({ paused: true });
+const W = (re, d) => (S.words.find(w => re.test(w.text)) || S.wordAt(d)).start;
+const FX = Kit.fx, SET = Kit.sets, SP = { skin: "#ee8f80" };
+
+document.getElementById("cb-bg0").innerHTML = SET.stadium("cb0", { seed: 31 });
+document.getElementById("cb-rays0").innerHTML = FX.rays("cb0", { n: 4, op: .5 }) + FX.boilDef("cb-boil", 4);
+document.getElementById("cb-sb").innerHTML = SET.scorebar("cbs", 110, 520, 700, "MILAN", "LIVERPOOL", 3, 0, "54:00", "#d32f2f", "#c8102e", 1.2);
+document.getElementById("cb-bg4").innerHTML = SET.stadium("cb4", { seed: 37 });
+document.getElementById("cb-rays4").innerHTML = FX.rays("cb4", { n: 6, op: .7, color: "255,226,170", seed: 12 });
+document.getElementById("cb-sb2").innerHTML = SET.scorebar("cbs2", 110, 520, 700, "MILAN", "LIVERPOOL", 3, 3, "60:00", "#d32f2f", "#c8102e", 1.2);
+const P = [
+ { u: "g", sp: { skin: "#ee8f80", hair: "#7a4a22", hairStyle: "messy", coat: "#b3262d", emotion: "joy", droop: 8, nose: 1 }, mn: "54'", nm: "GERRARD", bg: ["#10182e", "#6c83b0", "#f0a77c"] },
+ { u: "s", sp: { skin: "#f4a090", hair: "#e0b84a", hairStyle: "slick", coat: "#b3262d", emotion: "joy", droop: 10, nose: .9, stubble: false }, mn: "56'", nm: "SMICER", bg: ["#241a3a", "#a56c8a", "#f4a87c"] },
+ { u: "a", sp: { skin: "#d9805f", hair: "#1c1416", hairStyle: "messy", coat: "#b3262d", emotion: "joy", droop: 12, nose: 1.1 }, mn: "60'", nm: "ALONSO", bg: ["#10202e", "#3d6a8a", "#f0b27c"] },
+];
+P.forEach((p, i) => {
+  const k = i + 1;
+  document.getElementById("cb-bg" + k).innerHTML = SET.dusk("cb" + k, { seed: 20 + i, sky: p.bg });
+  document.getElementById("cb-rays" + k).innerHTML = FX.rays("cb" + k, { n: 3, op: .5, seed: 30 + i });
+  Kit.mountInk("#cb-p" + k, p.u, p.sp, { x: 150, y: 380, scale: 1.6 });
+  document.getElementById("cb-tx" + k).textContent = p.mn; document.getElementById("cb-nm" + k).textContent = p.nm;
+});
+const g = W(/gerrard/i, 5), sm = W(/smicer/i, 6), al = W(/alonso/i, 8), tg = W(/three/i, 10);
+FX.shot(tl, "#cb-s1", 0, g - .25, { push: 1.06 });
+FX.shot(tl, "#cb-s2", g - .25, sm - .05, { push: 1.08, whip: 1 });
+FX.shot(tl, "#cb-s3", sm - .05, al - .05, { push: 1.08, whip: -1 });
+FX.shot(tl, "#cb-s4", al - .05, al + .9, { push: 1.08, whip: 1 });
+FX.shot(tl, "#cb-s5", al + .9, S.duration, { push: 1.07, whip: -1 });
+[["#cb-s2", g - .25], ["#cb-s3", sm - .05], ["#cb-s4", al - .05], ["#cb-s5", al + .9]].forEach(([s, t]) => tl.fromTo(s, { filter: "blur(18px)" }, { filter: "blur(0px)", duration: .24, immediateRender: false }, t));
+tl.fromTo("#cb-sb", { y: -60, opacity: 0 }, { y: 0, opacity: 1, duration: .4, ease: "back.out(1.6)" }, .1);
+tl.fromTo("#cb-sb2", { scale: .8, opacity: 0 }, { scale: 1, opacity: 1, duration: .4, ease: "back.out(2)", immediateRender: false }, al + .95);
+Kit.shake(tl, "#cb-sb2", W(/three-all/i, 13), 14, .5, 8);
+P.forEach((p, i) => { Kit.blinks(tl, p.u, S.duration, 60 + i); Kit.look(tl, p.u, .6, .4, -.3); tl.fromTo("#cb-tx" + (i + 1), { scale: 1.8, opacity: 0 }, { scale: 1, opacity: 1, duration: .28, ease: "power4.out" }, [g, sm, al][i] - .2); tl.fromTo("#cb-nm" + (i + 1), { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: .3 }, [g, sm, al][i] - .1); });
+FX.boil(tl, "cb-boil", S.duration);
+
+document.getElementById("comeback-filmw").innerHTML = FX.film("comeback");
+FX.grainBoil(tl, "comeback", S.duration);
+window.__timelines["comeback"] = tl;
+</script>
+</template>

@@ -36,7 +36,7 @@ def scaffold(workdir: Path, install: bool = True) -> Path:
         else:
             shutil.copy2(item, dst)
     (workdir / "assets").mkdir(exist_ok=True)
-    for name in ("kit.js", "puppet.js", "sets.js"):
+    for name in ("kit.js", "puppet.js", "ink.js", "fx.js", "sets.js"):
         shutil.copy2(STUDIO_DIR / "assets" / name, workdir / "assets" / name)
     if install and not (workdir / "assets" / "vendor" / "gsap.min.js").exists():
         subprocess.run(["npm", "install", "--no-audit", "--no-fund", "--silent"], cwd=workdir, check=True)
@@ -93,9 +93,9 @@ def captions_html(voice: dict, style: dict) -> str:
 <style>
 #root{{position:absolute;inset:0;}}
 .cg{{position:absolute;left:{SAFE_LEFT}px;right:{SAFE_RIGHT}px;top:{CAPTION_TOP}px;height:{CAPTION_H}px;display:flex;align-items:center;justify-content:center;text-align:center;}}
-.cgi{{display:flex;flex-wrap:wrap;justify-content:center;gap:0 18px;font-family:var(--font-display),sans-serif;font-weight:900;font-size:76px;line-height:1.05;color:var(--ink);{'text-transform:uppercase;' if upper else ''}-webkit-text-stroke:10px var(--bg);paint-order:stroke fill;text-shadow:0 6px 0 rgba(0,0,0,.25);}}
+.cgi{{display:flex;flex-wrap:wrap;justify-content:center;gap:0 18px;font-family:var(--font-display),sans-serif;font-weight:900;font-size:76px;line-height:1.05;color:{style.get("caption_color", "var(--ink)")};{'text-transform:uppercase;' if upper else ''}-webkit-text-stroke:{style.get("caption_stroke_w", 10)}px {style.get("caption_stroke", "var(--bg)")};paint-order:stroke fill;text-shadow:0 6px 0 rgba(0,0,0,.25);}}
 .cw{{display:inline-block;}}
-.cw.em{{color:var(--accent);}}
+.cw.em{{color:{style.get("caption_em", "var(--accent)")};}}
 </style>
 <div id="root" data-composition-id="captions" data-width="{W}" data-height="{H}">
 {chr(10).join(parts)}
@@ -131,6 +131,8 @@ def root_html(treatment: dict, voice: dict, beats: dict, scene_ids: list[str], t
 <script src="assets/vendor/gsap.min.js"></script>
 <script src="assets/kit.js"></script>
 <script src="assets/puppet.js"></script>
+<script src="assets/ink.js"></script>
+<script src="assets/fx.js"></script>
 <script src="assets/sets.js"></script>
 <script>window.__VIDEO = {json.dumps(video)};</script>
 <style>

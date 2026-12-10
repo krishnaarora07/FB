@@ -1,0 +1,48 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),sans-serif;}
+.sh{position:absolute;inset:0;overflow:hidden;opacity:0}
+.tag{position:absolute;font-family:'Montserrat',sans-serif;font-weight:900;color:#f6e6d0;-webkit-text-stroke:7px #14090a;paint-order:stroke fill;text-shadow:6px 8px 0 rgba(0,0,0,.45);text-align:center}
+</style>
+<div id="root" data-composition-id="shootout" data-width="1080" data-height="1920">
+  <div class="clip" id="shootout-c1" data-start="0" data-duration="5.550"><div id="shootout-cam" style="position:absolute;inset:0">
+    <div class="sh" id="so-s1"><div id="so-bg1"></div><div id="so-rays1"></div><div id="so-board" style="position:absolute;left:110px;top:330px;width:700px;height:360px;background:linear-gradient(#1d3a6e,#12254a);border:8px solid #f6e6d0;border-radius:22px"><div id="so-m" style="position:absolute;left:40px;top:70px"></div><div id="so-l" style="position:absolute;left:40px;top:210px"></div><div class="tag" style="left:0;width:700px;top:-4px;font-size:40px;-webkit-text-stroke:0;text-shadow:none;color:#f2b705">PENALTIES</div></div><div class="tag" id="so-score" style="left:130px;width:660px;top:760px;font-size:170px;color:#f2b705;opacity:0">3 - 2</div></div>
+    <div class="sh" id="so-s2"><div id="so-bg2"></div><div id="so-rays2"></div><div id="so-k" style="filter:url(#so-boil)"></div></div>
+  </div></div>
+  <div class="clip" id="shootout-c2" data-start="0" data-duration="5.550"><div id="shootout-filmw" style="position:absolute;inset:0"></div></div>
+</div>
+<script>
+const S = Kit.scene("shootout");
+const tl = gsap.timeline({ paused: true });
+const W = (re, d) => (S.words.find(w => re.test(w.text)) || S.wordAt(d)).start;
+const FX = Kit.fx, SET = Kit.sets, SP = { skin: "#ee8f80" };
+
+document.getElementById("so-bg1").innerHTML = SET.stadium("so1", { seed: 51 });
+document.getElementById("so-rays1").innerHTML = FX.rays("so1", { n: 4, op: .5, seed: 7 }) + FX.boilDef("so-boil", 4);
+document.getElementById("so-bg2").innerHTML = SET.stadium("so2", { seed: 53 });
+document.getElementById("so-rays2").innerHTML = FX.rays("so2", { n: 3, op: .5, seed: 8 });
+Kit.mountInk("#so-k", "gk2", { skin: "#f0a08a", hair: "#3a2a1a", hairStyle: "messy", coat: "#2f9e5a", collar: "#ffd23f", beard: true, emotion: "worried", droop: 6 }, { x: 150, y: 400, scale: 1.55 });
+const css = document.createElement("style"); css.textContent = ".so-d{position:relative;display:inline-block;width:84px;height:84px;margin-right:16px;border-radius:50%;background:#f6e6d0;border:6px solid #6c83b0;box-sizing:border-box}.so-d span{position:absolute;inset:0;text-align:center;font:900 56px/72px Montserrat,sans-serif;opacity:0}.so-lb{position:absolute;font:800 28px Montserrat,sans-serif;color:#f6e6d0}"; document.getElementById("so-s1").appendChild(css);
+const mk = (id, k) => { document.getElementById(id).innerHTML = `<div class="so-lb" style="top:-34px">${k === "m" ? "MILAN" : "LIVERPOOL"}</div>` + Array.from({ length: 5 }, (_, i) => `<div class="so-d" id="so-${k}${i}"><span id="so-${k}${i}r"></span></div>`).join(""); };
+mk("so-m", "m"); mk("so-l", "l");
+const shev = W(/shevchenko/i, 6), sc = W(/three-two/i, 10);
+FX.shot(tl, "#so-s1", 0, shev + .35, { push: 1.05 });
+FX.shot(tl, "#so-s2", shev + .35, S.duration, { push: 1.1, whip: 1 });
+tl.fromTo("#so-s2", { filter: "blur(18px)" }, { filter: "blur(0px)", duration: .24, immediateRender: false }, shev + .35);
+const order = ["m0","l0","m1","l1","m2","l2","m3","l3","m4"], bad = ["m0","m1","l2","m4"], step = (shev - .55) / (order.length - 1);
+order.forEach((k, i) => {
+  const t = .55 + i * step, isBad = bad.includes(k), r = document.getElementById("so-" + k + "r");
+  r.textContent = isBad ? "\u2715" : "\u25CF"; r.style.color = isBad ? "#d33a2c" : "#2a8f4e";
+  tl.fromTo("#so-" + k + "r", { opacity: 0, scale: 2 }, { opacity: 1, scale: 1, duration: .22, ease: "back.out(2)" }, t);
+});
+tl.fromTo("#so-board", { y: -80, opacity: 0 }, { y: 0, opacity: 1, duration: .4, ease: "back.out(1.5)" }, 0);
+Kit.blinks(tl, "gk2", S.duration, 12); Kit.express(tl, "gk2", shev + .4, "joy"); Kit.look(tl, "gk2", shev + .5, .5, -.2); Kit.bob(tl, "gk2", S.beats.filter(b => b > shev + .5), 8);
+tl.fromTo("#so-score", { opacity: 0, scale: 1.8, rotation: -8 }, { opacity: 1, scale: 1, rotation: -4, duration: .35, ease: "power4.out", immediateRender: false }, sc);
+tl.set("#so-score", { opacity: 0 }, shev + .35);
+FX.boil(tl, "so-boil", S.duration);
+
+document.getElementById("shootout-filmw").innerHTML = FX.film("shootout");
+FX.grainBoil(tl, "shootout", S.duration);
+window.__timelines["shootout"] = tl;
+</script>
+</template>

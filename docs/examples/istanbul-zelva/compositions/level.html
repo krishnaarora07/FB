@@ -1,0 +1,48 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),sans-serif;}
+.sh{position:absolute;inset:0;overflow:hidden;opacity:0}
+.tag{position:absolute;font-family:'Montserrat',sans-serif;font-weight:900;color:#f6e6d0;-webkit-text-stroke:7px #14090a;paint-order:stroke fill;text-shadow:6px 8px 0 rgba(0,0,0,.45);text-align:center}
+</style>
+<div id="root" data-composition-id="level" data-width="1080" data-height="1920">
+  <div class="clip" id="level-c1" data-start="0" data-duration="5.935"><div id="level-cam" style="position:absolute;inset:0">
+    <div class="sh" id="lv-s1"><div id="lv-bg1"></div><div id="lv-rays1"></div><div class="tag" style="left:130px;width:660px;top:330px;font-size:100px;color:#f2b705">EXTRA TIME</div><div class="tag" style="left:130px;width:660px;top:560px;font-size:140px;white-space:nowrap">3 - 3</div></div>
+    <div class="sh" id="lv-s2"><div id="lv-bg2"></div><div id="lv-rays2"></div><div id="lv-k" style="filter:url(#lv-boil)"></div><div class="lv-ball" id="lv-b1"></div><div class="lv-ball" id="lv-b2"></div><div class="tag" id="lv-save" style="left:130px;width:660px;top:330px;font-size:150px;color:#f2b705;opacity:0">SAVE!</div></div>
+  </div></div>
+  <div class="clip" id="level-c2" data-start="0" data-duration="5.935"><div id="level-filmw" style="position:absolute;inset:0"></div></div>
+</div>
+<script>
+const S = Kit.scene("level");
+const tl = gsap.timeline({ paused: true });
+const W = (re, d) => (S.words.find(w => re.test(w.text)) || S.wordAt(d)).start;
+const FX = Kit.fx, SET = Kit.sets, SP = { skin: "#ee8f80" };
+
+document.getElementById("lv-bg1").innerHTML = SET.stadium("lv1", { seed: 41 });
+document.getElementById("lv-rays1").innerHTML = FX.rays("lv1", { n: 4, op: .5, seed: 3 }) + FX.boilDef("lv-boil", 4);
+document.getElementById("lv-bg2").innerHTML = SET.stadium("lv2", { seed: 43 });
+document.getElementById("lv-rays2").innerHTML = FX.rays("lv2", { n: 3, op: .45, seed: 4 });
+Kit.mountInk("#lv-k", "gk", { skin: "#f0a08a", hair: "#3a2a1a", hairStyle: "messy", coat: "#2f9e5a", collar: "#ffd23f", beard: true, emotion: "worried", droop: 6, nose: 1 }, { x: 150, y: 400, scale: 1.55 });
+const bs = document.createElement("style"); bs.textContent = ".lv-ball{position:absolute;left:480px;top:1000px;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#e6dfd2 60%,#9a9080);border:6px solid #1c1013;opacity:0}"; document.getElementById("lv-s2").appendChild(bs);
+const sv = S.words.filter(w => /^save/i.test(w.text)).map(w => w.start); const s1 = sv[0] || 4.4, s2 = sv[1] || 5.1;
+FX.shot(tl, "#lv-s1", 0, 2.1, { push: 1.07 });
+FX.shot(tl, "#lv-s2", 2.1, S.duration, { push: 1.1, whip: 1 });
+tl.fromTo("#lv-s2", { filter: "blur(18px)" }, { filter: "blur(0px)", duration: .24, immediateRender: false }, 2.1);
+Kit.blinks(tl, "gk", S.duration, 70); Kit.look(tl, "gk", 2.6, -.6, -.2); Kit.look(tl, "gk", 3.4, .6, -.2); Kit.bob(tl, "gk", S.beats.filter(b => b > 2.2), 8);
+[["#lv-b1", s1, -240], ["#lv-b2", s2, 260]].forEach(([b, t, dx], i) => {
+  Kit.express(tl, "gk", t - .3, "shock"); Kit.look(tl, "gk", t - .3, dx > 0 ? .9 : -.9, -.3, .1);
+  tl.set(b, { opacity: 1, x: 0, y: 0, scale: .3 }, t - .3);
+  tl.to(b, { x: dx, y: -420, scale: 1.2, duration: .3, ease: "power2.in" }, t - .3);
+  tl.to(b, { x: dx * 2.4, y: -760, scale: .6, rotation: 400, duration: .4, ease: "power2.out" }, t);
+  tl.to(b, { opacity: 0, duration: .12 }, t + .35);
+  tl.fromTo("#lv-save", { opacity: 0, scale: 2, rotation: -8 }, { opacity: 1, scale: 1, rotation: -4, duration: .22, ease: "power4.out", immediateRender: false }, t);
+  tl.to("#lv-save", { opacity: 0, duration: .15 }, t + .55);
+  Kit.express(tl, "gk", t + .1, "joy"); Kit.shake(tl, "#lv-bg2", t, 14, .3, 30 + i);
+});
+Kit.express(tl, "gk", s2 + .8, "worried");
+FX.boil(tl, "lv-boil", S.duration);
+
+document.getElementById("level-filmw").innerHTML = FX.film("level");
+FX.grainBoil(tl, "level", S.duration);
+window.__timelines["level"] = tl;
+</script>
+</template>
