@@ -96,3 +96,6 @@ If upload credentials are missing, stop after QA and report the file path instea
 
 ## Reference
 `docs/examples/istanbul/` is a finished bespoke run (treatment plus six hand-written scenes in a scoreboard style). Study how each scene is built for its own idea; do not reuse its look.
+
+## Cartoon storybook style (reference look)
+`studio/assets/puppet.js` and `sets.js` provide cartoon busts (`Kit.mount`, `Kit.express`, `Kit.look`, `Kit.blinks`, `Kit.bob`, `Kit.enter`) and backdrops (`Kit.sets.stadium/room/window/brick/splatter/tv/scorebar`). Cut every 1.5-3 s between: mural title card, TV-in-a-room with a reacting fan, stadium crowd with a character close-up, scoreboard, trophy. Cast new characters (skin, hair, hairStyle, shirt, glasses, beard, cap) for every video; never draw real players' likenesses, only generic cartoons with names in text. See `docs/examples/istanbul-cartoon/`.

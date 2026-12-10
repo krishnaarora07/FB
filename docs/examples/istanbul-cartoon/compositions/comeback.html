@@ -1,0 +1,45 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),sans-serif;}
+.cb-board{position:absolute;left:140px;width:640px;top:300px;height:250px;background:linear-gradient(#1d3fa8,#102a78);border:8px solid #fff;border-radius:20px;color:#fff;font-family:'Archivo Black',sans-serif;box-sizing:border-box}
+.cb-teams{position:absolute;left:0;right:0;top:14px;display:flex;justify-content:space-between;padding:0 34px;font-size:30px;letter-spacing:.04em}
+.cb-sc{position:absolute;left:0;right:0;top:60px;text-align:center;font-size:120px;line-height:1}
+.cb-min{position:absolute;left:0;right:0;bottom:12px;text-align:center;font:700 34px Oswald,sans-serif;color:#ffd23f}
+.cb-lab{position:absolute;top:960px;width:210px;text-align:center;font:900 38px 'Archivo Black',sans-serif;color:#fff;-webkit-text-stroke:4px #1a0d0a;paint-order:stroke fill;opacity:0}
+</style>
+<div id="root" data-composition-id="comeback" data-width="1080" data-height="1920">
+  <div class="clip" id="comeback-c1" data-start="0" data-duration="5.935"><div id="cb-bg" style="position:absolute;inset:0"></div></div>
+  <div class="clip" id="comeback-c2" data-start="0" data-duration="5.935"><div class="cb-board" id="cb-board">
+    <div class="cb-teams"><span>MILAN</span><span>LIVERPOOL</span></div>
+    <div class="cb-sc"><span id="cb-s0" style="position:absolute;left:0;right:0">3 - 0</span><span id="cb-s1" style="position:absolute;left:0;right:0">3 - 1</span><span id="cb-s2" style="position:absolute;left:0;right:0">3 - 2</span><span id="cb-s3" style="position:absolute;left:0;right:0;color:#ffd23f">3 - 3</span></div>
+    <div class="cb-min"><span id="cb-m0" style="position:absolute;left:0;right:0">HT</span><span id="cb-m1" style="position:absolute;left:0;right:0">54'</span><span id="cb-m2" style="position:absolute;left:0;right:0">56'</span><span id="cb-m3" style="position:absolute;left:0;right:0">60'</span></div>
+  </div></div>
+  <div class="clip" id="comeback-c3" data-start="0" data-duration="5.935"><div id="cb-a"></div></div>
+  <div class="clip" id="comeback-c4" data-start="0" data-duration="5.935"><div id="cb-b"></div></div>
+  <div class="clip" id="comeback-c5" data-start="0" data-duration="5.935"><div id="cb-c"></div></div>
+  <div class="clip" id="comeback-c6" data-start="0" data-duration="5.935"><div class="cb-lab" id="cb-la" style="left:130px">GERRARD</div><div class="cb-lab" id="cb-lb" style="left:350px">SMICER</div><div class="cb-lab" id="cb-lc" style="left:570px">ALONSO</div></div>
+</div>
+<script>
+const S = Kit.scene("comeback");
+document.getElementById("cb-bg").innerHTML = Kit.sets.stadium("cb", { seed: 21, h: 1920 });
+const look = [{ skin: "#e8b48a", hair: "#7a4a22", shirt: "#d62828" }, { skin: "#f0c8a0", hair: "#e0b84a", shirt: "#d62828", beard: false }, { skin: "#d9a070", hair: "#1b1b1b", shirt: "#d62828", glasses: false }];
+[["cb-a", "ca", 120], ["cb-b", "cb", 340], ["cb-c", "cc", 560]].forEach(([id, u, x], i) => Kit.mount("#" + id, u, Object.assign({ emotion: "neutral", hairStyle: i === 1 ? "short" : "curly" }, look[i]), { x: x - 30, y: 640, scale: .6 }));
+const tl = gsap.timeline({ paused: true });
+const W = (re, d) => (S.words.find(w => re.test(w.text)) || S.wordAt(d)).start;
+const t = [W(/gerrard/i, 5), W(/smicer/i, 6), W(/alonso/i, 8)];
+["cb-s1","cb-s2","cb-s3","cb-m1","cb-m2","cb-m3"].forEach(i => tl.set("#" + i, { opacity: 0 }, 0));
+tl.fromTo("#cb-board", { y: -80, opacity: 0 }, { y: 0, opacity: 1, duration: .4, ease: "back.out(1.6)" }, 0);
+tl.fromTo("#cb-bg", { scale: 1.1 }, { scale: 1, duration: S.duration, ease: "none" }, 0);
+[["#cb-a", "ca", "#cb-la"], ["#cb-b", "cb", "#cb-lb"], ["#cb-c", "cc", "#cb-lc"]].forEach(([c, u, lab], i) => {
+  Kit.enter(tl, c, t[i] - .25, 200, .45);
+  tl.fromTo(lab, { opacity: 0, scale: .6 }, { opacity: 1, scale: 1, duration: .3, ease: "back.out(2)" }, t[i] - .1);
+  Kit.express(tl, u, t[i], "joy"); Kit.blinks(tl, u, S.duration, 40 + i);
+  tl.set("#cb-s" + i, { opacity: 0 }, t[i]); tl.set("#cb-s" + (i + 1), { opacity: 1 }, t[i]);
+  tl.set("#cb-m" + i, { opacity: 0 }, t[i]); tl.set("#cb-m" + (i + 1), { opacity: 1 }, t[i]);
+  tl.fromTo("#cb-s" + (i + 1), { scale: 1.5 }, { scale: 1, duration: .4, ease: "power3.out" }, t[i]);
+  Kit.shake(tl, "#cb-bg", t[i], 10, .3, 50 + i);
+  Kit.bob(tl, u, S.beats.filter(b => b > t[i]), 6);
+});
+window.__timelines["comeback"] = tl;
+</script>
+</template>

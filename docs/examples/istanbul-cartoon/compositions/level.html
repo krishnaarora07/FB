@@ -1,0 +1,41 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),sans-serif;}
+.lv-save{position:absolute;left:140px;width:640px;top:340px;text-align:center;font:900 140px 'Archivo Black',sans-serif;color:#ffd23f;-webkit-text-stroke:6px #1a0d0a;paint-order:stroke fill;text-shadow:8px 10px 0 rgba(0,0,0,.6);opacity:0}
+.lv-ball{position:absolute;left:480px;top:700px;width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ddd 60%,#999);border:5px solid #1a0d0a;opacity:0}
+</style>
+<div id="root" data-composition-id="level" data-width="1080" data-height="1920">
+  <div class="clip" id="level-c1" data-start="0" data-duration="5.935"><div id="lv-bg" style="position:absolute;inset:0"></div></div>
+  <div class="clip" id="level-c2" data-start="0" data-duration="5.935"><div id="lv-keeper"></div></div>
+  <div class="clip" id="level-c3" data-start="0" data-duration="5.935"><div class="lv-ball" id="lv-b1"></div></div>
+  <div class="clip" id="level-c4" data-start="0" data-duration="5.935"><div class="lv-ball" id="lv-b2"></div></div>
+  <div class="clip" id="level-c5" data-start="0" data-duration="5.935"><div class="lv-save" id="lv-save">SAVE!</div></div>
+</div>
+<script>
+const S = Kit.scene("level");
+document.getElementById("lv-bg").innerHTML = Kit.sets.stadium("lv", { seed: 11 });
+Kit.mount("#lv-keeper", "gk", { skin: "#e8b48a", hair: "#3a2a1a", hairStyle: "short", shirt: "#27c24c", collar: "#ffd23f", beard: true, emotion: "worried" }, { x: 220, y: 500, scale: 1.1 });
+const tl = gsap.timeline({ paused: true });
+const sv = S.words.filter(w => /^save/i.test(w.text)).map(w => w.start);
+const s1 = sv[0] || 4.4, s2 = sv[1] || 5.1;
+tl.fromTo("#lv-bg", { scale: 1.1 }, { scale: 1, duration: S.duration, ease: "none" }, 0);
+tl.fromTo("#lv-crowd", { y: 0 }, { y: -14, duration: .5, repeat: 9, yoyo: true, ease: "sine.inOut" }, 0);
+Kit.enter(tl, "#lv-keeper", .1, 150, .5);
+Kit.blinks(tl, "gk", S.duration, 4);
+Kit.look(tl, "gk", 1.2, -.7, .2); Kit.look(tl, "gk", 2.4, .7, .2);
+Kit.bob(tl, "gk", S.beats, 5);
+[["#lv-b1", s1, -260, 1], ["#lv-b2", s2, 280, 2]].forEach(([b, t, dx, k]) => {
+  Kit.express(tl, "gk", t - .3, "shock"); Kit.look(tl, "gk", t - .3, dx > 0 ? .9 : -.9, -.3, .1);
+  tl.set(b, { opacity: 1, x: 0, y: 700, scale: .3 }, t - .3);
+  tl.to(b, { x: dx, y: 100, scale: 1.1, duration: .3, ease: "power2.in" }, t - .3);
+  tl.to(b, { x: dx * 2.2, y: -140, scale: .6, rotation: 400, duration: .45, ease: "power2.out" }, t);
+  tl.to(b, { opacity: 0, duration: .15 }, t + .4);
+  tl.fromTo("#lv-save", { opacity: 0, scale: 2, rotation: -8 }, { opacity: 1, scale: 1, rotation: -4, duration: .22, ease: "power4.out" }, t);
+  tl.to("#lv-save", { opacity: 0, duration: .15 }, t + .6);
+  Kit.express(tl, "gk", t + .1, "joy");
+  Kit.shake(tl, "#lv-bg", t, 12, .3, 30 + k);
+});
+Kit.express(tl, "gk", s2 + .7, "worried");
+window.__timelines["level"] = tl;
+</script>
+</template>

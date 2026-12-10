@@ -1,0 +1,43 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),sans-serif;}
+.so-row{position:absolute;left:140px;width:640px;display:flex;gap:18px;align-items:center}
+.so-lab{width:200px;font:900 28px 'Archivo Black',sans-serif;color:#fff;-webkit-text-stroke:3px #1a0d0a;paint-order:stroke fill}
+.so-d{position:relative;width:78px;height:78px;border-radius:50%;background:#fff;border:6px solid #8a93a8;box-sizing:border-box;font:900 46px/66px 'Archivo Black',sans-serif;text-align:center}
+.so-d span{position:absolute;inset:0;opacity:0}
+.so-score{position:absolute;left:140px;width:640px;top:560px;text-align:center;font:900 150px 'Archivo Black',sans-serif;color:#ffd23f;-webkit-text-stroke:7px #1a0d0a;paint-order:stroke fill;text-shadow:8px 10px 0 rgba(0,0,0,.55);opacity:0}
+</style>
+<div id="root" data-composition-id="shootout" data-width="1080" data-height="1920">
+  <div class="clip" id="shootout-c1" data-start="0" data-duration="5.550"><div id="so-bg" style="position:absolute;inset:0"></div></div>
+  <div class="clip" id="shootout-c2" data-start="0" data-duration="5.550"><div id="so-gk"></div></div>
+  <div class="clip" id="shootout-c3" data-start="0" data-duration="5.550">
+    <div class="so-row" style="top:310px"><div class="so-lab">MILAN</div><div id="so-m"></div></div>
+    <div class="so-row" style="top:420px"><div class="so-lab">LIVERPOOL</div><div id="so-l"></div></div>
+  </div>
+  <div class="clip" id="shootout-c4" data-start="0" data-duration="5.550"><div class="so-score" id="so-score">3-2</div></div>
+</div>
+<script>
+const S = Kit.scene("shootout");
+document.getElementById("so-bg").innerHTML = Kit.sets.stadium("so", { seed: 33 });
+Kit.mount("#so-gk", "gk2", { skin: "#e8b48a", hair: "#3a2a1a", hairStyle: "short", shirt: "#27c24c", collar: "#ffd23f", beard: true, emotion: "worried" }, { x: 220, y: 640, scale: .95 });
+const mk = (id, n, k) => { document.getElementById(id).style.display = "flex"; document.getElementById(id).style.gap = "10px"; document.getElementById(id).innerHTML = Array.from({ length: n }, (_, i) => `<div class="so-d" id="so-${k}${i}"><span id="so-${k}${i}r"></span></div>`).join(""); };
+mk("so-m", 5, "m"); mk("so-l", 5, "l");
+const tl = gsap.timeline({ paused: true });
+const shev = (S.words.find(w => /shevchenko/i.test(w.text)) || S.wordAt(6)).start;
+const sc = (S.words.find(w => /three-two/i.test(w.text)) || S.wordAt(10)).start;
+const order = ["m0","l0","m1","l1","m2","l2","m3","l3","m4"], bad = ["m0","m1","l2","m4"];
+const step = (shev - .55) / (order.length - 1);
+Kit.enter(tl, "#so-gk", .1, 160, .5); Kit.blinks(tl, "gk2", S.duration, 12);
+order.forEach((k, i) => {
+  const t = .55 + i * step, isBad = bad.includes(k);
+  const r = document.getElementById("so-" + k + "r"); r.textContent = isBad ? "✕" : "●"; r.style.color = isBad ? "#e5262b" : "#1c9c3c";
+  tl.fromTo("#so-" + k + "r", { opacity: 0, scale: 2 }, { opacity: 1, scale: 1, duration: .22, ease: "back.out(2)" }, t);
+  if (k[0] === "m") Kit.express(tl, "gk2", t + .05, isBad ? "joy" : "shock"); else Kit.express(tl, "gk2", t + .05, isBad ? "shock" : "sad");
+});
+Kit.express(tl, "gk2", sc, "joy");
+tl.fromTo("#so-score", { opacity: 0, scale: 1.8, rotation: -8 }, { opacity: 1, scale: 1, rotation: -4, duration: .35, ease: "power4.out" }, sc);
+Kit.shake(tl, "#so-bg", shev, 12, .35, 9);
+Kit.bob(tl, "gk2", S.beats.filter(b => b > sc), 6);
+window.__timelines["shootout"] = tl;
+</script>
+</template>

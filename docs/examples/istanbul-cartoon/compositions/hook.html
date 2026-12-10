@@ -1,0 +1,30 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),sans-serif;color:var(--ink);}
+.hook-title{position:absolute;left:130px;width:660px;top:370px;text-align:center;font-family:'Archivo Black',sans-serif;font-size:104px;line-height:.95;color:#fff;text-transform:uppercase;-webkit-text-stroke:5px #1a0d0a;paint-order:stroke fill;text-shadow:8px 10px 0 rgba(0,0,0,.55)}
+.hook-title b{display:block;font-size:150px;color:#ffd23f}
+.hook-tag{position:absolute;left:130px;width:660px;top:296px;text-align:center;font:700 32px Oswald,sans-serif;letter-spacing:.14em;white-space:nowrap;color:#fff;text-transform:uppercase;text-shadow:3px 3px 0 #000}
+</style>
+<div id="root" data-composition-id="hook" data-width="1080" data-height="1920">
+  <div class="clip" id="hook-c1" data-start="0" data-duration="4.781"><div id="hook-bg" style="position:absolute;inset:0"></div></div>
+  <div class="clip" id="hook-c2" data-start="0" data-duration="4.781"><div id="hook-sp" style="position:absolute;inset:0"></div></div>
+  <div class="clip" id="hook-c3" data-start="0" data-duration="4.781"><div id="hook-p1"></div></div>
+  <div class="clip" id="hook-c4" data-start="0" data-duration="4.781"><div class="hook-tag" id="hook-tag">Champions League final</div><div class="hook-title" id="hook-title" data-layout-allow-occlusion>Istanbul<b>2005</b></div></div>
+</div>
+<script>
+const S = Kit.scene("hook");
+document.getElementById("hook-bg").innerHTML = Kit.sets.brick("hook", { base: "#7d3f33", mortar: "#3d221d" });
+document.getElementById("hook-sp").innerHTML = Kit.sets.splatter("hook", 14, ["#e5262b", "#ffd23f", "#2b59d6", "#ffffff", "#2fd6ff"], 9, 1080, 1920);
+Kit.mount("#hook-p1", "p1", { skin: "#e0a878", hair: "#2b1b12", hairStyle: "short", shirt: "#d62828", emotion: "joy" }, { x: 230, y: 690, scale: 1.05 });
+const tl = gsap.timeline({ paused: true });
+for (let i = 0; i < 9; i++) tl.fromTo("#hook-sp" + i, { scale: 0, opacity: 0 }, { scale: 1, opacity: .85, duration: .35, ease: "back.out(2)" }, .04 * i);
+tl.fromTo("#hook-title", { scale: 1.5, opacity: 0, rotation: -6 }, { scale: 1, opacity: 1, rotation: -3, duration: .4, ease: "power4.out" }, .12);
+tl.fromTo("#hook-tag", { opacity: 0, y: -20 }, { opacity: 1, y: 0, duration: .3 }, .35);
+Kit.enter(tl, "#hook-p1", .3, 160, .55);
+Kit.blinks(tl, "p1", S.duration, 3);
+Kit.look(tl, "p1", 1.2, -.6, -.2); Kit.look(tl, "p1", 2.6, .5, 0);
+Kit.bob(tl, "p1", S.beats.filter(b => b > .9), 6);
+tl.fromTo("#hook-bg", { scale: 1 }, { scale: 1.08, duration: S.duration, ease: "none" }, 0);
+window.__timelines["hook"] = tl;
+</script>
+</template>

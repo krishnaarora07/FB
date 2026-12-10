@@ -1,0 +1,28 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),sans-serif;}
+.en-tag{position:absolute;left:130px;width:660px;top:296px;text-align:center;font:700 40px Oswald,sans-serif;letter-spacing:.2em;color:#fff;text-shadow:3px 3px 0 #000}
+.en-t{position:absolute;left:130px;width:660px;top:370px;text-align:center;font:900 76px/1 'Archivo Black',sans-serif;color:#fff;text-transform:uppercase;-webkit-text-stroke:5px #1a0d0a;paint-order:stroke fill;text-shadow:8px 10px 0 rgba(0,0,0,.55)}
+.en-t b{display:block;color:#ffd23f}
+</style>
+<div id="root" data-composition-id="end" data-width="1080" data-height="1920">
+  <div class="clip" id="end-c1" data-start="0" data-duration="5.165"><div id="en-bg" style="position:absolute;inset:0"></div></div>
+  <div class="clip" id="end-c2" data-start="0" data-duration="5.165"><div id="en-sp" style="position:absolute;inset:0"></div></div>
+  <div class="clip" id="end-c3" data-start="0" data-duration="5.165"><svg id="en-cup" viewBox="0 0 200 260" width="300" height="390" style="position:absolute;left:310px;top:560px"><g stroke="#241512" stroke-width="7" stroke-linejoin="round" fill="#ffd23f"><path d="M50 20H150V90C150 130 125 150 100 150C75 150 50 130 50 90Z"/><path d="M50 40C10 40 10 100 55 105M150 40C190 40 190 100 145 105" fill="none"/><path d="M88 150H112V200H88Z"/><path d="M60 200H140L150 240H50Z" fill="#c9971c"/></g><path d="M70 36V86" stroke="#fff" stroke-width="9" opacity=".55" stroke-linecap="round"/></svg></div>
+  <div class="clip" id="end-c4" data-start="0" data-duration="5.165"><div class="en-tag" id="en-tag">25 MAY 2005</div><div class="en-t" id="en-t">The Miracle<b>of Istanbul</b></div></div>
+</div>
+<script>
+const S = Kit.scene("end");
+document.getElementById("en-bg").innerHTML = Kit.sets.brick("en", { base: "#1a2a6c", mortar: "#0b1230" });
+document.getElementById("en-sp").innerHTML = Kit.sets.splatter("en", 5, ["#e5262b", "#ffd23f", "#ffffff", "#2fd6ff"], 8, 1080, 1920);
+const tl = gsap.timeline({ paused: true });
+const m = (S.words.find(w => /miracle/i.test(w.text)) || S.wordAt(9)).start;
+for (let i = 0; i < 8; i++) tl.fromTo("#en-sp" + i, { scale: 0, opacity: 0 }, { scale: 1, opacity: .85, duration: .35, ease: "back.out(2)" }, .05 * i);
+tl.fromTo("#en-tag", { opacity: 0, y: -20 }, { opacity: 1, y: 0, duration: .3 }, .1);
+tl.fromTo("#en-t", { scale: 1.4, opacity: 0, rotation: -5 }, { scale: 1, opacity: 1, rotation: -2, duration: .45, ease: "power4.out" }, Math.max(.25, m - .6));
+tl.fromTo("#en-cup", { y: 200, opacity: 0, rotation: -10 }, { y: 0, opacity: 1, rotation: 0, duration: .6, ease: "back.out(1.7)" }, .3);
+Kit.beatPulse(tl, "#en-cup", S.beats, .05, 1);
+tl.fromTo("#en-bg", { scale: 1 }, { scale: 1.08, duration: S.duration, ease: "none" }, 0);
+window.__timelines["end"] = tl;
+</script>
+</template>

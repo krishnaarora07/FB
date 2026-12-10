@@ -1,0 +1,32 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;font-family:var(--font-display),sans-serif;}
+.ht-over{position:absolute;left:150px;width:620px;top:490px;text-align:center;font:900 110px 'Archivo Black',sans-serif;color:#d92b20;border:10px solid #d92b20;padding:10px 0;background:rgba(255,255,255,.9);box-sizing:border-box}
+</style>
+<div id="root" data-composition-id="halftime" data-width="1080" data-height="1920">
+  <div class="clip" id="halftime-c1" data-start="0" data-duration="5.935"><div id="ht-room" style="position:absolute;inset:0"></div></div>
+  <div class="clip" id="halftime-c2" data-start="0" data-duration="5.935"><div id="ht-tvw" style="position:absolute;inset:0"></div></div>
+  <div class="clip" id="halftime-c3" data-start="0" data-duration="5.935"><div id="ht-fan"></div></div>
+  <div class="clip" id="halftime-c4" data-start="0" data-duration="5.935"><div class="ht-over" id="ht-over">OVER?</div></div>
+</div>
+<script>
+const S = Kit.scene("halftime");
+document.getElementById("ht-room").innerHTML = Kit.sets.room("ht", { wall: "#c9bda5" });
+const pitch = `<div style="position:absolute;inset:0;background:linear-gradient(#2f9e44,#1e6b2d)"></div><div style="position:absolute;left:0;right:0;top:50%;height:6px;background:rgba(255,255,255,.55)"></div><div style="position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px;border:6px solid rgba(255,255,255,.55);border-radius:50%"></div>` +
+  Kit.sets.scorebar("ht", 0, 22, 604, "MILAN", "LIVERPOOL", 3, 0, "HT 45:00", "#d32f2f", "#c8102e", .8);
+document.getElementById("ht-tvw").innerHTML = Kit.sets.tv("ht", 140, 310, 640, 340, pitch);
+Kit.mount("#ht-fan", "fan", { skin: "#b97a4b", hair: "#1a1410", hairStyle: "curly", shirt: "#c8102e", emotion: "worried" }, { x: 265, y: 680, scale: .9 });
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#ht-tvw", { scale: 1.12, transformOrigin: "50% 30%" }, { scale: 1, duration: .6, ease: "power3.out" }, 0);
+Kit.enter(tl, "#ht-fan", .15, 140, .5);
+Kit.blinks(tl, "fan", S.duration, 9);
+Kit.look(tl, "fan", .5, 0, -1, .15);
+Kit.bob(tl, "fan", S.beats, 4);
+const o = (S.words.find(w => /over/i.test(w.text)) || S.wordAt(4)).start;
+Kit.express(tl, "fan", o, "shock"); Kit.look(tl, "fan", o, 0, 0, .1);
+tl.fromTo("#ht-over", { scale: 2.4, opacity: 0, rotation: -10 }, { scale: 1, opacity: 1, rotation: -4, duration: .28, ease: "power4.in" }, o);
+Kit.shake(tl, "#ht-tvw", o + .28, 14, .4, 4);
+Kit.express(tl, "fan", o + 1.2, "sad");
+window.__timelines["halftime"] = tl;
+</script>
+</template>

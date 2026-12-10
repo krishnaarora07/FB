@@ -36,7 +36,8 @@ def scaffold(workdir: Path, install: bool = True) -> Path:
         else:
             shutil.copy2(item, dst)
     (workdir / "assets").mkdir(exist_ok=True)
-    shutil.copy2(STUDIO_DIR / "assets" / "kit.js", workdir / "assets" / "kit.js")
+    for name in ("kit.js", "puppet.js", "sets.js"):
+        shutil.copy2(STUDIO_DIR / "assets" / name, workdir / "assets" / name)
     if install and not (workdir / "assets" / "vendor" / "gsap.min.js").exists():
         subprocess.run(["npm", "install", "--no-audit", "--no-fund", "--silent"], cwd=workdir, check=True)
         subprocess.run(["node", "scripts/vendor-assets.mjs"], cwd=workdir, check=True)
@@ -129,6 +130,8 @@ def root_html(treatment: dict, voice: dict, beats: dict, scene_ids: list[str], t
 <meta name="viewport" content="width={W}, height={H}" />
 <script src="assets/vendor/gsap.min.js"></script>
 <script src="assets/kit.js"></script>
+<script src="assets/puppet.js"></script>
+<script src="assets/sets.js"></script>
 <script>window.__VIDEO = {json.dumps(video)};</script>
 <style>
 :root{{--bg:{pal['bg']};--ink:{pal['ink']};--accent:{pal['accent']};--accent2:{pal['accent2']};--muted:{pal['muted']};--font-display:"{fd}";--font-body:"{fb}";}}
