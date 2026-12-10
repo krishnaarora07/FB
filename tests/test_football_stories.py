@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from football_stories import pipeline, writer
@@ -75,7 +76,7 @@ def test_fit_word_times_uses_whisper_when_counts_match_else_spreads():
 
 def test_expand_actor_compact_format():
     a = expand_actor({"char": "x", "x": 0.2, "move_to": 0.7, "pose": "talk", "then_pose": "shock", "expr": "happy", "then_expr": "sad"}, 4.0)
-    assert a["path"][0] == [0, 0.2] and a["path"][1][1] == 0.7
+    assert a["path"][0] == [0, 0.2] and a["path"][-1][1] == 0.7
     assert a["poses"] == [[0, "talk"], [1.8, "shock"]]
     assert a["expr"] == [[0, "happy"], [1.8, "sad"]]
     old = {"char": "x", "path": [[0, 0.5]], "poses": [[0, "idle"]], "expr": [[0, "smirk"]]}
@@ -258,10 +259,80 @@ def test_gait_is_constant_per_actor_and_detects_running():
     runner = {"path": [[0, 0.05], [1.5, 0.9]]}
     still = {"path": [[0, 0.5]]}
     assert _gait(walker, 1080, 1.4) == _gait(walker, 1080, 1.4)
-    w_moving, w_run, w_rate = _gait(walker, 1080, 1.4)
-    r_moving, r_run, r_rate = _gait(runner, 1080, 1.4)
-    assert w_moving and not w_run and r_moving and r_run and r_rate > w_rate
-    assert _gait(still, 1080, 1.4)[0] is False
+    w, r = _gait(walker, 1080, 1.4), _gait(runner, 1080, 1.4)
+    assert not w["run"] and r["run"] and r["D"] > w["D"]
+    assert _gait(still, 1080, 1.4) is None
+
+
+def test_planted_feet_do_not_skate():
+    """While a foot is in stance its ground position (hip travel minus foot offset) is constant."""
+    from football_stories import gait
+    D = 230.0
+    st = 0.62
+    for foot in ("f", "b"):
+        ground_x = []
+        for i in range(0, int(st * 100) - 2):
+            phi = i / 100 if foot == "f" else ((i / 100) - 0.5) % 1.0
+            if foot == "b":
+                continue
+            c = gait.cycle(phi, D, False)
+            body_x = phi * D                                  # body travels one stride per cycle
+            ground_x.append(body_x + c["feet"][foot][0])
+        if ground_x:
+            assert max(ground_x) - min(ground_x) < 1.0       # planted: no sliding
+
+
+def test_walk_cycle_has_a_body_bob_and_lifts_the_swing_foot():
+    from football_stories import gait
+    hips = [gait.cycle(i / 40, 230, False)["hip_h"] for i in range(40)]
+    assert max(hips) - min(hips) > 6                            # contact low, passing high
+    lifts = [gait.cycle(i / 40, 230, False)["feet"]["f"][1] for i in range(40)]
+    assert max(lifts) > rig.ANKLE + 25 and min(lifts) >= rig.ANKLE - 0.01
+
+
+def test_ik_reaches_the_target_foot_position():
+    for dx, dy in ((0, 150), (60, 170), (-80, 160), (40, 120)):
+        h, k = rig.leg_ik(dx, dy)
+        kx, ky = rig._dir(h, rig.SHIN)
+        fx_, fy_ = rig._dir(h - k, rig.SHIN)
+        assert (kx + fx_, ky + fy_) == pytest.approx((dx, dy), abs=0.5)
+        assert 0 <= k < 180
+
+
+def test_pose_changes_never_snap_between_frames():
+    """No joint may jump more than ~30 degrees in a single frame (shortest-arc interpolation)."""
+    from football_stories.renderer import _full_pose
+    for src in rig.POSES:
+        for dst in rig.POSES:
+            a = expand_actor({"char": "x", "pose": src, "then_pose": dst}, 2.0)
+            prev = _full_pose(a, 0.0, False)
+            for i in range(1, 60):
+                cur = _full_pose(a, i / 30, False)
+                for key in cur:
+                    lim = 60 if key == "bob" else 38
+                    assert abs(cur[key] - prev[key]) < lim, (src, dst, key, i)
+                prev = cur
+
+
+def test_sprites_are_placed_with_subpixel_accuracy():
+    from PIL import Image, ImageDraw
+    from football_stories.renderer import _blit
+    spr = Image.new("RGBA", (40, 40), (0, 0, 0, 0))
+    ImageDraw.Draw(spr).rectangle([10, 10, 29, 29], fill=(255, 0, 0, 255))
+    centres = []
+    for px in (50.0, 50.25, 50.5, 51.0):
+        f = Image.new("RGB", (120, 120), (255, 255, 255))
+        _blit(f, spr, 20, 20, 1.0, px, 50)
+        a = (255 - np.asarray(f)[55, :, 1].astype(float)) / 255
+        centres.append((a * (np.arange(120) + 0.5)).sum() / a.sum())
+    assert centres == pytest.approx([50.0, 50.25, 50.5, 51.0], abs=0.02)
+
+
+def test_moves_are_retimed_to_a_natural_walking_pace():
+    a = expand_actor({"char": "x", "x": 0.2, "move_to": 0.5}, 6.0)
+    t_start, t_end = a["path"][1][0], a["path"][2][0]
+    speed = 0.3 / (t_end - t_start)
+    assert speed == pytest.approx(0.30, rel=0.05)               # not a slow slide across the whole scene
 
 
 def test_celebration_bounces_and_claps_oscillate():

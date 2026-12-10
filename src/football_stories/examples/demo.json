@@ -245,18 +245,18 @@
       "actors": [
         {
           "char": "player",
-          "x": 0.55,
+          "x": 0.3,
           "pose": "idle",
           "expr": "determined",
-          "move_to": 0.66,
+          "move_to": 0.68,
           "face": 1
         },
         {
           "char": "keeper",
-          "x": 0.14,
+          "x": 0.06,
           "pose": "idle",
           "expr": "determined",
-          "move_to": 0.27,
+          "move_to": 0.38,
           "face": 1,
           "depth": -1,
           "scale": 1.25

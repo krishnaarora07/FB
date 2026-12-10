@@ -18,12 +18,14 @@ from PIL import Image, ImageDraw
 
 from .backgrounds import TINTS, render_background
 from .captions import build_chunks, draw_caption
-from .rig import POSES, Style, draw_character, ease, lerp_pose
+from . import gait as gaitlib
+from .rig import CANON, POSES, Style, draw_character, ease, idle_stance, lerp_pose
 
 WORDS_PER_SECOND = 2.7
-POSE_TRANSITION = 0.42
+POSE_TRANSITION = 0.5
 TRANSITION_SECONDS = 0.3
-STRIDE = 470.0      # logical units covered per full gait cycle
+BPM = 108.0         # must match audio.music_loop: idle characters bounce on the beat
+WALK_SPEED = 0.30   # world-widths per second of a natural walk
 RUN_SPEED = 0.33    # world-widths per second above which a character runs
 
 
@@ -55,7 +57,7 @@ def anticipate(k: float) -> float:
     pre = 0.16
     if k < pre:
         return -0.10 * ease(k / pre)
-    return -0.10 + 1.10 * ease_out_back((k - pre) / (1 - pre), 1.3)
+    return -0.10 + 1.10 * ease_out_back((k - pre) / (1 - pre), 1.0)
 
 
 def _interp(keys: list, t: float) -> float:
@@ -79,7 +81,9 @@ def _pose_at(keys: list, t: float) -> dict:
         if t < kt:
             break
         tgt = POSES[name]
-        cur = lerp_pose(prev, tgt, anticipate((t - kt) / POSE_TRANSITION))
+        swing = max(abs(((tgt[j] - prev[j] + 180) % 360) - 180) for j in ("a_f", "a_b", "e_f", "e_b", "h_f", "h_b"))
+        dur = POSE_TRANSITION + 0.32 * min(1.0, swing / 180.0)        # big swings take longer (no whip-cracks)
+        cur = lerp_pose(prev, tgt, anticipate((t - kt) / dur))
         prev = tgt
     return dict(cur)
 
@@ -153,20 +157,38 @@ def _full_pose(a: dict, t: float, talk: bool) -> dict:
     return _dynamics(name, since, pose, t, talk)
 
 
-def _gait(a: dict, W: int, scale_world: float) -> tuple[bool, bool, float]:
-    """(moving, running, cycle rate rad/s) from the actor's average speed -- constant per scene so
-    the walk cycle stays a pure function of time."""
+def _travel(path: list, t: float) -> float:
+    """Distance (world widths) walked along the path up to time t -- drives the gait phase."""
+    keys = sorted(path, key=lambda k: k[0])
+    total = 0.0
+    for (t0, v0), (t1, v1) in zip(keys, keys[1:]):
+        if t >= t1:
+            total += abs(v1 - v0)
+        elif t > t0:
+            total += abs(_interp(keys, t) - v0)
+            break
+        else:
+            break
+    return total
+
+
+def _gait(a: dict, W: int, unit_px: float) -> dict | None:
+    """Per-actor gait constants (run or walk, stride length), or None if the actor never moves.
+    Constant per actor so the walk cycle stays a pure function of time."""
     path = sorted(a.get("path", [[0, 0.5]]), key=lambda k: k[0])
-    if len(path) < 2:
-        return False, False, 0.0
-    dist = sum(abs(b[1] - a_[1]) for a_, b in zip(path, path[1:]))
-    span = max(path[-1][0] - path[0][0], 1e-3)
-    speed = dist / span                                        # world-widths / second
-    if speed < 0.02:
-        return False, False, 0.0
-    rate = 2 * math.pi * speed * W / (STRIDE * scale_world)    # stride-matched cycle
-    running = speed > RUN_SPEED
-    return True, running, (max(11.0, min(18.0, rate)) if running else max(6.0, min(14.0, rate)))
+    segs = [(abs(b[1] - a_[1]), b[0] - a_[0]) for a_, b in zip(path, path[1:]) if abs(b[1] - a_[1]) > 0.004]
+    if not segs:
+        return None
+    dist = sum(d for d, _ in segs)
+    span = max(sum(dt for _, dt in segs), 1e-3)
+    speed = dist / span                                         # world widths / second while moving
+    run = speed > RUN_SPEED
+    return {"run": run, "D": gaitlib.stride_for(speed * W / unit_px, run), "speed": speed}
+
+
+def _sm01(x: float) -> float:
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
 
 
 def _speaking(spec, t: float) -> bool:
@@ -184,7 +206,13 @@ def expand_actor(a: dict, dur: float) -> dict:
     if "path" not in a:
         x = a.get("x", 0.5)
         mt = a.get("move_to")
-        a["path"] = [[0, x], [max(0.3, dur * 0.85), mt]] if mt is not None else [[0, x]]
+        if mt is None:
+            a["path"] = [[0, x]]
+        else:
+            lead = 0.15
+            move = max(0.45, abs(mt - x) / WALK_SPEED)           # walk at a natural pace...
+            move = min(move, max(0.45, dur * 0.92 - lead))        # ...unless the scene is too short (then hurry)
+            a["path"] = [[0, x], [lead, x], [lead + move, mt]]
     if "poses" not in a:
         keys = [[0, a.get("pose", "idle")]]
         if a.get("then_pose"):
@@ -236,23 +264,48 @@ def apply_transition(kind: str, prev: Image.Image, cur: Image.Image, k: float) -
     return cur
 
 
+def _blit(frame: Image.Image, spr: Image.Image, ax: float, ay: float, k: float, x: float, y: float,
+          sx: float = 1.0, sy: float = 1.0) -> None:
+    """Resample a sprite to the screen with *sub-pixel* placement: anchor (ax, ay) lands exactly on (x, y).
+    k = screen px per sprite px; sx/sy = squash & stretch.  No integer snapping, so nothing jitters."""
+    bb = spr.getchannel("A").getbbox()
+    if not bb:
+        return
+    pad = 3
+    bb = (max(0, bb[0] - pad), max(0, bb[1] - pad), min(spr.width, bb[2] + pad), min(spr.height, bb[3] + pad))
+    spr = spr.crop(bb)
+    ax, ay = ax - bb[0], ay - bb[1]
+    kx, ky = k * sx, k * sy
+    dl, dt = x - ax * kx, y - ay * ky
+    dr, db = dl + spr.width * kx, dt + spr.height * ky
+    L, T = max(0, math.floor(dl)), max(0, math.floor(dt))
+    R, B = min(frame.width, math.ceil(dr)), min(frame.height, math.ceil(db))
+    if R <= L or B <= T:
+        return
+    tile = spr.transform((R - L, B - T), Image.AFFINE, (1 / kx, 0, (L - dl) / kx, 0, 1 / ky, (T - dt) / ky),
+                         resample=Image.BICUBIC)
+    frame.paste(tile, (L, T), tile)
+
+
 class _Ball:
     @staticmethod
     def draw(frame: Image.Image, cx: float, cy: float, r: float, spin: float) -> None:
         ss = 3
-        size = int(r * 2 * ss + 8)
+        half = int(r) + 4
+        L, T = math.floor(cx) - half, math.floor(cy) - half
+        size = half * 2 * ss
         img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
-        c = size / 2
+        px, py = (cx - L) * ss, (cy - T) * ss
         R = r * ss
-        d.ellipse([c - R, c - R, c + R, c + R], fill=(250, 250, 250, 255), outline=(22, 22, 28, 255), width=max(2, int(2 * ss)))
+        d.ellipse([px - R, py - R, px + R, py + R], fill=(250, 250, 250, 255), outline=(22, 22, 28, 255), width=max(2, int(2 * ss)))
         for k in range(5):
             a = spin + k * 2 * math.pi / 5
-            px, py = c + math.cos(a) * R * 0.62, c + math.sin(a) * R * 0.62
-            d.ellipse([px - R * 0.2, py - R * 0.2, px + R * 0.2, py + R * 0.2], fill=(22, 22, 28, 255))
-        d.regular_polygon((c, c, R * 0.3), 5, rotation=math.degrees(spin), fill=(22, 22, 28, 255))
+            qx, qy = px + math.cos(a) * R * 0.62, py + math.sin(a) * R * 0.62
+            d.ellipse([qx - R * 0.2, qy - R * 0.2, qx + R * 0.2, qy + R * 0.2], fill=(22, 22, 28, 255))
+        d.regular_polygon((px, py, R * 0.3), 5, rotation=math.degrees(spin), fill=(22, 22, 28, 255))
         img = img.reduce(ss)
-        frame.paste(img, (int(cx - img.width / 2), int(cy - img.height / 2)), img)
+        frame.paste(img, (L, T), img)
 
 
 class Renderer:
@@ -261,6 +314,7 @@ class Renderer:
         self.W = width
         self.H = int(width * 16 / 9)
         self.u = width / 1080.0
+        self.canon = max(0.8, CANON * self.u)          # fixed sprite resolution for the whole render (no popping)
         self.fps = fps
         self.cfps = float(story.get("character_fps", fps))   # default: full frame rate; set 12 for a choppy "on twos" look
         self.styles = {name: _style_from_dict(spec) for name, spec in story.get("characters", {}).items()}
@@ -346,7 +400,12 @@ class Renderer:
         return ov
 
     # ── a single scene ───────────────────────────────────────────────────────
-    def scene_frames(self, idx: int):
+    def nframes(self, idx: int) -> int:
+        return max(1, round(self.durations[idx] * self.fps))
+
+    def scene_frames(self, idx: int, extra: int = 0):
+        """Yield the scene's frames; `extra` frames beyond its end let the outgoing scene keep moving
+        underneath a transition instead of freezing."""
         scene = self.story["scenes"][idx]
         dur = self.durations[idx]
         W, H, u = self.W, self.H, self.u
@@ -386,11 +445,13 @@ class Renderer:
         mouth_env = scene.get("mouth")
         mouth_hz = float(scene.get("mouth_hz", 30))
 
-        n = max(1, round(dur * self.fps))
-        for i in range(n):
+        n = self.nframes(idx)
+        t0 = sum(self.durations[:idx])                       # global time of this scene's start (for the beat)
+        mouth_s: dict[int, float] = {}
+        for i in range(n + extra):
             t = i / self.fps
             tc = math.floor(t * self.cfps + 1e-6) / self.cfps if self.cfps < self.fps else t   # optional "on twos"
-            k = i / max(n - 1, 1)
+            k = min(1.0, i / max(n - 1, 1))
 
             # ── camera: smooth every frame, with a whisper of handheld drift ──
             z = z0 + (z1 - z0) * ease(k) if cam.get("ease", True) else z0 + (z1 - z0) * k
@@ -422,54 +483,70 @@ class Renderer:
 
             # ── characters (drawn at screen scale so they stay sharp) ──
             order = sorted(range(len(actors)), key=lambda q: actors[q].get("depth", 0))
+            beat = (t0 + t) * BPM / 60.0
+            pulse = (0.5 + 0.5 * math.cos(2 * math.pi * beat)) ** 2          # 1 on the beat, 0 between
             for q in order:
                 a = actors[q]
                 style = self.styles[a["char"]]
                 path = a.get("path", [[0, 0.5]])
+                unit_px = a.get("scale", 1.4) * u                              # world px per rig unit
                 x = _interp(path, tc)
-                vx = (_interp(path, tc + 0.05) - _interp(path, tc - 0.05)) / 0.1
-                moving, running, rate = gaits[q]
-                moving = moving and abs(vx) > 0.02
-                if moving and "face" not in a:
+                vx = (_interp(path, tc + 0.05) - _interp(path, tc - 0.05)) / 0.1   # world widths / s
+                g = gaits[q]
+                speed_u = abs(vx) * W / unit_px
+                w = _sm01(speed_u / 45.0) if g else 0.0                        # walk <-> idle blend (never a snap)
+                if g and "face" not in a and abs(vx) > 0.02:
                     facing[q] = 1 if vx > 0 else -1
 
                 talk = _speaking(a.get("speaking"), t)
-                pose = _full_pose(a, tc, talk and not moving)
-                if moving:
-                    p = tc * rate
-                    amp = 52 if running else 32
-                    kn = 70 if running else 38
-                    pose.update(
-                        h_f=amp * math.sin(p), h_b=-amp * math.sin(p),
-                        k_f=kn * max(0.0, math.cos(p)), k_b=kn * max(0.0, -math.cos(p)),
-                        a_f=-(60 if running else 30) * math.sin(p), a_b=(60 if running else 30) * math.sin(p),
-                        e_f=(85 if running else 22), e_b=(85 if running else 22),
-                        lean=14 if running else 5, bob=(12 * abs(math.sin(p)) if running else 0),
-                    )
-                    bob_v = 0.0
-                else:
-                    bob_v = (_full_pose(a, tc + 0.03, talk)["bob"] - _full_pose(a, tc - 0.03, talk)["bob"]) / 0.06
-
-                speaking = talk and not moving
-                m = None
-                if speaking and mouth_env:
-                    m = mouth_env[min(len(mouth_env) - 1, int(t * mouth_hz))]
+                pose = _full_pose(a, tc, talk)
                 prop = a.get("prop")
                 if isinstance(prop, str):
                     prop = {"type": prop, "hand": "f"}
-                scale = a.get("scale", 1.4) * u * z
-                img, fx_, fy_ = draw_character(style, pose, _expr_at(a.get("expr"), tc), speaking, tc, facing[q], scale, m, prop)
+                bob_v = (_full_pose(a, tc + 0.03, talk)["bob"] - _full_pose(a, tc - 0.03, talk)["bob"]) / 0.06
+                grounded = abs(pose["bob"]) < 2.0
+
+                hip_h, feet = idle_stance(pose)
+                roll, drag = 0.0, 0.0
+                if g and w > 0:
+                    cyc = gaitlib.cycle(_travel(path, tc) * W / unit_px / g["D"], g["D"], g["run"])
+                    hip_h += (cyc["hip_h"] - hip_h) * w
+                    feet = {sd: tuple(f0 + (f1 - f0) * w for f0, f1 in zip(feet[sd], cyc["feet"][sd])) for sd in ("f", "b")}
+                    for sd in ("f", "b"):
+                        wa = w * (1.0 - _sm01((abs(pose["a_" + sd]) - 45.0) / 45.0))   # raised arms keep their pose
+                        if prop and sd == prop.get("hand", "f"):
+                            wa = 0.0                                                    # a held prop stays held
+                        pose["a_" + sd] += (cyc["a_" + sd] - pose["a_" + sd]) * wa
+                        pose["e_" + sd] += (cyc["e_" + sd] - pose["e_" + sd]) * wa
+                    pose["lean"] += (cyc["lean"] - pose["lean"]) * w
+                    roll = cyc["roll"] * w
+                    drag = min(30.0, 0.07 * speed_u) * w
+                elif grounded:
+                    pass
+                if grounded:                                                     # idle bounce on the music's beat
+                    dip = 7.0 * pulse * (1 - w)
+                    hip_h -= dip
+                    pose["tilt"] += 1.8 * pulse * (1 - w)
+
+                speaking = talk
+                m = None
+                if speaking and mouth_env:
+                    raw = mouth_env[min(len(mouth_env) - 1, int(t * mouth_hz))]
+                    prev_m = mouth_s.get(q, raw)
+                    m = prev_m + (raw - prev_m) * (0.65 if raw > prev_m else 0.3)    # attack fast, release slow
+                    mouth_s[q] = m
+
+                img, fx_, fy_ = draw_character(style, pose, _expr_at(a.get("expr"), tc), speaking, tc, facing[q], self.canon, m, prop,
+                                               feet=feet, hip_h=hip_h, drag=drag, torso_roll=roll)
 
                 # squash & stretch from vertical velocity (jumps / landings)
                 sy = 1 + max(-0.10, min(0.14, bob_v * 0.0009))
-                if abs(sy - 1) > 0.012:
-                    sx = 1 / sy
-                    img = img.resize((int(img.width * sx), int(img.height * sy)), Image.BILINEAR)
-                    fx_, fy_ = int(fx_ * sx), int(fy_ * sy)
+                sx = 1 / sy if abs(sy - 1) > 0.012 else 1.0
+                sy = sy if sx != 1.0 else 1.0
 
                 gy = ground + a.get("depth", 0) * 0.02
                 sx_, sy_ = to_screen(x * W, gy * H)
-                frame.paste(img, (int(sx_ - fx_), int(sy_ - fy_)), img)
+                _blit(frame, img, fx_, fy_, unit_px * z / self.canon, sx_, sy_, sx, sy)
 
             ball = scene.get("ball")
             if ball:
@@ -560,17 +637,24 @@ class Renderer:
                 "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(out_path)]
 
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-        prev_last = None
+        scenes = self.story["scenes"]
+        prev_tail: list = []
         try:
-            for idx, scene in enumerate(self.story["scenes"]):
-                print(f"  scene {idx + 1}/{len(self.story['scenes'])} ({self.durations[idx]:.1f}s)", flush=True)
+            for idx, scene in enumerate(scenes):
+                print(f"  scene {idx + 1}/{len(scenes)} ({self.durations[idx]:.1f}s)", flush=True)
                 kind = scene.get("transition", "cut") if idx > 0 else "cut"
-                n_tr = int(TRANSITION_SECONDS * self.fps) if kind != "cut" else 0
-                frame = None
-                for j, frame in enumerate(self.scene_frames(idx)):
-                    out = apply_transition(kind, prev_last, frame, (j + 1) / n_tr) if (prev_last is not None and j < n_tr) else frame
+                n_tr = int(TRANSITION_SECONDS * self.fps) if kind != "cut" and prev_tail else 0
+                nxt = scenes[idx + 1].get("transition", "cut") if idx + 1 < len(scenes) else "cut"
+                extra = int(TRANSITION_SECONDS * self.fps) if nxt != "cut" else 0
+                n = self.nframes(idx)
+                tail = []
+                for j, frame in enumerate(self.scene_frames(idx, extra=extra)):
+                    if j >= n:                                   # outgoing scene keeps moving under the next transition
+                        tail.append(frame)
+                        continue
+                    out = apply_transition(kind, prev_tail[j], frame, (j + 1) / n_tr) if j < n_tr else frame
                     proc.stdin.write(out.tobytes())
-                prev_last = frame
+                prev_tail = tail
         finally:
             proc.stdin.close()
             rc = proc.wait()
