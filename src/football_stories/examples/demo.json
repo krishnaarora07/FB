@@ -1,0 +1,39 @@
+{
+  "title": "How Barcelona began (demo)",
+  "characters": {
+    "gamper": {"skin": "pale", "outfit": "suit", "primary": [112,112,120], "secondary": [245,245,245], "hat": "boater", "hair": "none"},
+    "clerk":  {"skin": "tan", "outfit": "casual", "primary": [90,130,90], "secondary": [240,240,240], "hat": "none", "hair": "short"},
+    "player": {"skin": "tan", "outfit": "jersey", "primary": [0,77,152], "secondary": [165,0,68], "hat": "none", "hair": "short", "number": "10"},
+    "player2": {"skin": "brown", "outfit": "jersey", "primary": [165,0,68], "secondary": [0,77,152], "hat": "none", "hair": "tuft", "number": "9"}
+  },
+  "scenes": [
+    {"bg": "room", "tint": "warm", "duration": 3.6,
+     "text": "In 1899, a Swiss man in Barcelona had a *crazy* idea.",
+     "actors": [{"char": "gamper", "path": [[0, 0.5]], "poses": [[0, "idle"], [0.5, "talk"], [2.2, "point"]], "expr": [[0, "smirk"]], "speaking": true, "face": 1}],
+     "camera": {"zoom_from": 1.0, "zoom_to": 1.1, "fy": 0.62}},
+    {"bg": "room", "tint": "warm", "duration": 3.8,
+     "text": "He wanted to play football... but nobody there played it.",
+     "actors": [{"char": "gamper", "path": [[0, 0.5]], "poses": [[0, "shrug"], [2.2, "sad"]], "expr": [[0, "neutral"], [2.0, "sad"]], "speaking": [[0.1, 3.4]], "face": 1},
+                {"char": "clerk", "path": [[0, 0.22]], "poses": [[0, "idle"], [1.0, "shrug"]], "expr": [[0, "neutral"], [1.0, "smirk"]], "face": 1, "depth": -1, "scale": 0.9}],
+     "camera": {"zoom_from": 1.0, "zoom_to": 1.06, "fy": 0.62}},
+    {"bg": "street", "tint": "none", "duration": 3.2,
+     "text": "So he put an ad in the newspaper.",
+     "actors": [{"char": "gamper", "path": [[0, 0.15], [2.8, 0.78]], "poses": [[0, "idle"]], "expr": [[0, "happy"]]}],
+     "camera": {"zoom_from": 1.0, "zoom_to": 1.05}},
+    {"bg": "locker", "tint": "cool", "duration": 3.4,
+     "text": "A dozen men showed up. *Twelve.*",
+     "actors": [{"char": "player", "path": [[0, 0.3]], "poses": [[0, "idle"], [0.8, "shock"]], "expr": [[0, "neutral"], [0.8, "shock"]], "face": 1},
+                {"char": "player2", "path": [[0, 0.72]], "poses": [[0, "idle"], [1.2, "shock"]], "expr": [[0, "neutral"], [1.2, "shock"]], "face": -1}],
+     "camera": {"zoom_from": 1.0, "zoom_to": 1.06, "shake": 10}},
+    {"bg": "stadium", "tint": "dusk", "duration": 3.6,
+     "text": "But that dozen became *FC Barcelona.*",
+     "actors": [{"char": "player", "path": [[0, 0.30], [1.4, 0.45]], "poses": [[0, "idle"], [1.6, "kick"]], "expr": [[0, "smirk"]]}],
+     "ball": {"path": [[0, 0.58, 0.82], [1.6, 0.58, 0.82], [2.4, 0.5, 0.52]]},
+     "camera": {"zoom_from": 1.0, "zoom_to": 1.08}},
+    {"bg": "stadium", "tint": "dusk", "duration": 3.8,
+     "text": "And today, millions *cheer* for that crazy idea.",
+     "actors": [{"char": "player", "path": [[0, 0.32]], "poses": [[0, "celebrate"]], "expr": [[0, "happy"]]},
+                {"char": "player2", "path": [[0, 0.68]], "poses": [[0, "celebrate"]], "expr": [[0, "happy"]], "face": -1}],
+     "camera": {"zoom_from": 1.0, "zoom_to": 1.1, "shake": 8}}
+  ]
+}
