@@ -1,0 +1,83 @@
+{
+  "title": "The day football got its rules",
+  "format": "story",
+  "youtube_title": "The Night Football Got Its Rules (1863) #shorts",
+  "youtube_description": "In 1863 a handful of London clubs argued in a tavern and invented the modern game.",
+  "hashtags": [
+    "football",
+    "footballhistory",
+    "shorts"
+  ],
+  "style": {
+    "medium": "graph-paper notebook",
+    "hue": 205,
+    "scheme": "complementary",
+    "palette": {
+      "bg": "#101c24",
+      "ink": "#f7f3ea",
+      "accent": "#fa8837",
+      "accent2": "#4957f2",
+      "muted": "#697e8c"
+    },
+    "font_display": "Archivo Black",
+    "font_body": "Inter",
+    "motion": "snappy",
+    "camera": "slow push",
+    "sound_mood": "funk",
+    "bpm": 108,
+    "caption_words": 3,
+    "caption_uppercase": true
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "recipe": "kinetic-headline",
+      "fields": {
+        "headline": "Football almost never happened",
+        "kicker": "1863"
+      },
+      "text": "In 1863, *football* almost never happened. A tavern argument decided everything."
+    },
+    {
+      "id": "year",
+      "recipe": "big-number",
+      "fields": {
+        "number": 1863,
+        "label": "the year the Football Association was born",
+        "kicker": "London"
+      },
+      "text": "Clubs met in London to agree one set of *rules*, because every school played its own version."
+    },
+    {
+      "id": "split",
+      "recipe": "versus-split",
+      "fields": {
+        "a": "Carry",
+        "b": "Kick",
+        "a_value": "rugby",
+        "b_value": "football",
+        "kicker": "the big argument"
+      },
+      "text": "The big fight was simple. Could you *carry* the ball, or only *kick* it?"
+    },
+    {
+      "id": "quote",
+      "recipe": "quote-card",
+      "fields": {
+        "quote": "Kick it, don't carry it.",
+        "who": "the Football Association"
+      },
+      "text": "The kickers won the vote, and the clubs that wanted to carry went off and played *rugby*."
+    },
+    {
+      "id": "now",
+      "recipe": "big-number",
+      "fields": {
+        "number": 211,
+        "label": "national associations in FIFA today",
+        "kicker": "Today"
+      },
+      "text": "Today more than two hundred countries play by that one *idea*. All because of one argument in a tavern."
+    }
+  ]
+}

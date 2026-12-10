@@ -1,0 +1,9 @@
+node_modules/
+assets/vendor/
+assets/voiceover.wav
+assets/music.wav
+assets/sfx.wav
+build/
+out/
+index.html
+compositions/captions.html

@@ -1,0 +1,94 @@
+# Runbook: make one football Short (for the scheduled Claude task)
+
+You are the director, animator and critic. Code does the exact parts (`python -m video_tools.cli ...`).
+Every video must look different from the last ones: new medium, new palette, new motion, new staging.
+Never copy the example treatment or the recipe cards verbatim; adapt them to this video's style.
+
+Work in a fresh directory, `W=/tmp/video-$(date +%Y%m%d-%H%M)`. Commands run from the repo root with
+`PYTHONPATH=src`. HyperFrames is pinned: `cd $W && npx --yes hyperframes@0.10.30 <command>`.
+
+## 0. Rules
+- Football only. Facts must come from the news feed or well-known history; no invented quotes, scores,
+  transfer claims or injuries. If a claim is a rumour, say so or pick another story.
+- No real players' faces, club logos or broadcast footage. Draw with shapes, type, SVG, canvas.
+- Upload privately; a human makes the video public.
+- Total effort cap: if you are past roughly 40 tool calls on animation, use `fallback` for the remaining scenes.
+
+## 1. Idea
+```
+python -m video_tools.cli idea --out $W/idea.json     # news, format_due, recent_titles, recent_styles, style_suggestions
+python -m video_tools.cli catalog                      # recipe cards (reference + fallback)
+```
+Pick one story that is verifiable in the feed, not a repeat of `recent_titles`, and fits `format_due`:
+- `story`: a narrative with a turn (setup, conflict, twist, payoff).
+- `explainer`: one idea made clear with numbers, a diagram or a comparison.
+
+## 2. Treatment first (no animation code yet)
+Create `$W` with `python -m video_tools.cli scaffold --dir $W`, then write `$W/treatment.json`
+(see `docs/example_treatment.json` for the shape only):
+- `title`, `youtube_title` (under 100 chars, ends with #shorts), `youtube_description`, `hashtags`, `format`.
+- `style` (the style bible): `medium` (how the picture is made), `hue` (0-359), `palette` {bg, ink, accent,
+  accent2, muted as #rrggbb}, `font_display`, `font_body` (bundled fonts only), `motion`, `camera`,
+  `sound_mood` (funk, tense, uplift, lofi, epic), `bpm` (70-150), optional `caption_words`, `caption_uppercase`.
+  Start from `style_suggestions`, but invent a visual metaphor for THIS story (a notebook for a tactics story,
+  a scoreboard for a record, torn paper for a rivalry) and let it drive shapes, textures and motion.
+- `scenes` (4-10): `id` (lowercase), `text` (the narration, 4-28 words; `*word*` marks emphasis), optional
+  `recipe` + `fields` (used if the scene falls back), and your own notes about the shot.
+- Narration: 55-150 words in total. First 1.5 seconds must hook (a question, a number, a claim). One idea per
+  scene. Plain spoken English; no hashtags or emoji in `text`.
+```
+python -m video_tools.cli validate --dir $W    # must print ok; fix every problem (it also rejects a repeated style)
+```
+
+## 3. Voice and music
+```
+python -m video_tools.cli voice --dir $W       # Chatterbox + Whisper; scene durations now come from the voice
+python -m video_tools.cli music --dir $W       # procedural track + beats.json
+```
+Read `$W/build/voice.json` (scene start/duration, word times) and `$W/build/beats.json` before animating.
+Use `--silent` on `voice` only for a quick preview.
+
+## 4. Animate: one file per scene, `$W/compositions/<id>.html`
+Contract (HyperFrames renders by seeking a paused GSAP timeline frame by frame):
+1. The whole file is one `<template>` holding `<style>`, markup and `<script>`; style the scene root as `#root`
+   (`position:absolute; inset:0`); root `id="root"` with `data-composition-id="<id>"`, `data-width="1080"`,
+   `data-height="1920"`. Prefix every other id with the scene id.
+2. Each timed element: `class="clip"`, `data-start`, `data-duration` (seconds, local to the scene), and an `id`.
+   Animate children of a clip, never the clip itself; never tween `display` or `visibility`.
+3. One paused timeline, registered last: `window.__timelines["<id>"] = tl`. Use `fromTo`, not `from`.
+4. Deterministic only: no `Math.random` (use `Kit.rng(seed)`), no `Date.now`, timers, fetch, or `repeat: -1`.
+5. No CSS `transform` on an element that GSAP animates; no animating `left/top/width/height`.
+6. Fonts: only the bundled ones. Images and media only from `assets/` (generate with SVG/canvas instead).
+
+Helpers (already loaded): `Kit.scene(id)` gives `{duration, words[], beats[]}` in the scene's own clock;
+`Kit.pop`, `Kit.beatPulse`, `Kit.shake`, `Kit.countUp`, `Kit.drawOn`, `Kit.typeOn`, `Kit.pitchSVG`, `Kit.rng`.
+CSS variables from the style bible: `--bg --ink --accent --accent2 --muted --font-display --font-body`.
+
+Layout for 9:16: primary content between y 288 and 1000 and x 130 to 780 (apps cover the rest);
+captions are added by the tools at y 1010-1210, so keep text out of that band. Frame 0 is the thumbnail: the
+opening scene must already show its hook at time 0. A new beat at least every 2-3 seconds; land hits on
+`S.beats` or on `S.words[i].start`. Honour `style.motion` and `style.camera`; use different layouts per scene.
+
+## 5. Check, look, fix (max 3 rounds per scene)
+```
+cd $W && npx --yes hyperframes@0.10.30 check --json     # errors must be 0; weigh every warning
+cd $W && npx --yes hyperframes@0.10.30 snapshot --at 0,3,6,...   # then open contact-sheet.jpg and look
+```
+Judge: readable at phone size, inside the safe area, nothing clipped, matches the style bible, differs from
+`recent_styles`, motion has a point (not decoration). A scene still failing after 3 rounds:
+`python -m video_tools.cli fallback --dir $W --scenes <id>` (after deleting its file) uses its recipe card.
+Missing scenes: `python -m video_tools.cli fallback --dir $W` (default `missing`).
+
+## 6. Assemble, render, QA
+```
+python -m video_tools.cli assemble --dir $W
+cd $W && npx --yes hyperframes@0.10.30 check --json && npx --yes hyperframes@0.10.30 render -o build/final.mp4
+python -m video_tools.cli qa --dir $W --video $W/build/final.mp4     # exit 0 required
+```
+
+## 7. Upload and remember
+```
+python -m video_tools.cli upload --dir $W --video $W/build/final.mp4     # private; records history + style fingerprint
+```
+Finish with a short report: title, format, style (medium, hue, motion), duration, QA result, video id.
+If upload credentials are missing, stop after QA and report the file path instead.
