@@ -43,8 +43,7 @@ python -m video_tools.cli validate --dir $W    # must print ok; fix every proble
 
 ## 3. Voice and music
 ```
-python -m video_tools.cli voice --dir $W       # Chatterbox + Whisper; scene durations now come from the voice
-python -m video_tools.cli music --dir $W       # procedural track + beats.json
+python -m video_tools.production prepare --dir "$W"
 ```
 Read `$W/build/voice.json` (scene start/duration, word times) and `$W/build/beats.json` before animating.
 Use `--silent` on `voice` only for a quick preview.
@@ -75,6 +74,9 @@ opening scene must already show its hook at time 0. A new beat at least every 2-
 cd $W && npx --yes hyperframes@0.10.30 check --json     # errors must be 0; weigh every warning
 cd $W && npx --yes hyperframes@0.10.30 snapshot --at 0,3,6,...   # then open contact-sheet.jpg and look
 ```
+Assemble before taking the contact sheet so it shows the full composite, including captions.
+Run `python -m video_tools.cli assemble --dir "$W"` from the repo root.
+
 Judge: readable at phone size, inside the safe area, nothing clipped, matches the style bible, differs from
 `recent_styles`, motion has a point (not decoration). A scene still failing after 3 rounds:
 `python -m video_tools.cli fallback --dir $W --scenes <id>` (after deleting its file) uses its recipe card.
@@ -82,9 +84,7 @@ Missing scenes: `python -m video_tools.cli fallback --dir $W` (default `missing`
 
 ## 6. Assemble, render, QA
 ```
-python -m video_tools.cli assemble --dir $W
-cd $W && npx --yes hyperframes@0.10.30 check --json && npx --yes hyperframes@0.10.30 render -o build/final.mp4
-python -m video_tools.cli qa --dir $W --video $W/build/final.mp4     # exit 0 required
+python -m video_tools.production render --dir "$W"
 ```
 
 ## 7. Upload and remember
@@ -99,3 +99,20 @@ If upload credentials are missing, stop after QA and report the file path instea
 
 ## Cartoon storybook style (reference look)
 `studio/assets/puppet.js` and `sets.js` provide cartoon busts (`Kit.mount`, `Kit.express`, `Kit.look`, `Kit.blinks`, `Kit.bob`, `Kit.enter`) and backdrops (`Kit.sets.stadium/room/window/brick/splatter/tv/scorebar`). Cut every 1.5-3 s between: mural title card, TV-in-a-room with a reacting fan, stadium crowd with a character close-up, scoreboard, trophy. Cast new characters (skin, hair, hairStyle, shirt, glasses, beard, cap) for every video; never draw real players' likenesses, only generic cartoons with names in text. See `docs/examples/istanbul-cartoon/`.
+
+## Scheduled rollout
+
+Start each run from this branch in a fresh Claude session and a new work directory. Provision
+Python and the repo dependencies, Node/npm, Chrome, FFmpeg/ffprobe, and the Chatterbox and
+Whisper model cache before the first pilot. Verify access to news sources, the history
+branch, and the YouTube upload account in the scheduled environment.
+
+Use sections 1–7 as the job instructions. Perform the contact-sheet review before the full
+render. Require a successful render command in the current run before invoking the uploader.
+Upload pilots with `--privacy private` and record the returned video ID. If an upload
+times out or history sync fails, check the channel for that video before retrying.
+
+Keep the daily trigger paused until about three manual runs have verified narration, visual
+quality, private upload, and history sync. The current uploader does not send YouTube a
+future publish time. Keep public release manual during pilots and verify automatic release
+separately before enabling unattended public publishing.
