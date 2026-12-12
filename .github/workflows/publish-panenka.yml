@@ -1,0 +1,124 @@
+name: Publish the Panenka Short once
+on:
+  push:
+    branches: [animated-panenka-public]
+    paths: [.github/workflows/publish-panenka.yml]
+permissions:
+  contents: read
+concurrency:
+  group: animated-panenka-public-sample
+  cancel-in-progress: false
+jobs:
+  animated-short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUNBUFFERED: '1'
+      PYTHONPATH: src
+      ANIMATED_VOICE_MODELS: ${{ github.workspace }}/.animated-models
+      EPISODE_INPUT: 002-panenka
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Choose episode
+        id: episode
+        run: |
+          id=$(python animated_shorts/pipeline.py select ${EPISODE_INPUT:+--episode "$EPISODE_INPUT"})
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          if [ -z "$id" ]; then
+            echo "The animated episode queue is empty." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Install animation dependencies
+        if: steps.episode.outputs.id != ''
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install -r animated_shorts/requirements.txt
+      - name: Cache the voice model
+        if: steps.episode.outputs.id != ''
+        uses: actions/cache@v4
+        with:
+          path: .animated-models
+          key: kokoro-animated-v1.0
+      - name: Download voice model
+        if: steps.episode.outputs.id != ''
+        run: |
+          mkdir -p "$ANIMATED_VOICE_MODELS"
+          base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          for pair in kokoro-v1.0.onnx:kokoro.onnx voices-v1.0.bin:voices.bin; do
+            target="$ANIMATED_VOICE_MODELS/${pair#*:}"
+            if [ ! -s "$target" ]; then
+              curl --fail --silent --show-error --location --retry 3 --max-time 240 "$base/${pair%:*}" -o "$target.tmp"
+              mv "$target.tmp" "$target"
+            fi
+          done
+      - name: Render and validate
+        if: steps.episode.outputs.id != ''
+        env:
+          EPISODE: ${{ steps.episode.outputs.id }}
+        run: python animated_shorts/pipeline.py render --episode "$EPISODE"
+      - name: Save review copy
+        if: steps.episode.outputs.id != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: animated-${{ steps.episode.outputs.id }}
+          path: animated-output/short.mp4
+          if-no-files-found: error
+      - name: Publish and verify public visibility
+        if: github.run_attempt == 1 && steps.episode.outputs.id == '002-panenka'
+        env:
+          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+          YOUTUBE_UPLOAD_PRIVACY_STATUS: public
+        run: |
+          umask 077
+          export YOUTUBE_TOKEN_FILE="$RUNNER_TEMP/animated-youtube-token.json"
+          test -n "$YOUTUBE_TOKEN_JSON"
+          printf '%s' "$YOUTUBE_TOKEN_JSON" > "$YOUTUBE_TOKEN_FILE"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from google.auth.transport.requests import Request
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          from football_pipeline.config import Settings
+          from football_pipeline.models import TopicPackage
+          from football_pipeline.youtube_upload import SCOPES, YouTubeUploader
+
+          settings = Settings.from_env()
+          creds = Credentials.from_authorized_user_file(str(settings.youtube_token_file), SCOPES)
+          if not creds.valid:
+              creds.refresh(Request())
+          yt = build("youtube", "v3", credentials=creds, cache_discovery=False)
+          channels = yt.channels().list(part="snippet,contentDetails", mine=True).execute()["items"]
+          if len(channels) != 1:
+              raise RuntimeError("Expected one configured YouTube channel")
+          channel = channels[0]
+          print("Using YouTube channel:", channel["snippet"]["title"], channel["id"], flush=True)
+          playlist = channel["contentDetails"]["relatedPlaylists"]["uploads"]
+          title = "The Penalty That Won Euro 1976 #Shorts"
+          items = yt.playlistItems().list(part="snippet", playlistId=playlist, maxResults=50).execute()["items"]
+          matches = [i["snippet"]["resourceId"]["videoId"] for i in items if i["snippet"]["title"] == title]
+          if len(matches) > 1:
+              raise RuntimeError("Multiple uploads match the episode title")
+          if matches:
+              video_id = matches[0]
+          else:
+              episode = Path("animated_shorts/queue/002-panenka.json")
+              topic = TopicPackage.from_dict(json.loads(episode.read_text(encoding="utf-8")))
+              video_id, _ = YouTubeUploader(settings).upload(Path("animated-output/short.mp4"), topic)
+              print("Upload accepted:", video_id, flush=True)
+          video = yt.videos().list(part="status,snippet", id=video_id).execute()["items"][0]
+          if video["status"]["privacyStatus"] != "public":
+              yt.videos().update(part="status", body={"id":video_id,"status":{"privacyStatus":"public","selfDeclaredMadeForKids":False}}).execute()
+              video = yt.videos().list(part="status,snippet", id=video_id).execute()["items"][0]
+          if video["status"]["privacyStatus"] != "public":
+              raise RuntimeError("YouTube has not confirmed public visibility")
+          print("PUBLIC_VIDEO_ID=" + video_id)
+          print("PUBLISHED_AT=" + video["snippet"]["publishedAt"])
+          print("https://www.youtube.com/watch?v=" + video_id)
+          PY
