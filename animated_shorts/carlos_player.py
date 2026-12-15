@@ -83,14 +83,33 @@ def draw_player(d, cam, x, z, role, t, shot, velocity):
     waist=.88+lift
     def torso(a,b):
         return (a,b,tilt*(b-waist))
-    points=[torso(-.218,shoulders),torso(.218,shoulders),torso(.146,waist),torso(-.146,waist)]
-    poly(points,shirt)
-    poly([torso(-.218,shoulders),torso(-.072,shoulders),torso(-.047,waist),torso(-.146,waist)],shirt_light)
-    limb([torso(-.093,shoulders-.02),torso(.093,shoulders-.02)],.04,trim)
-    if runner and rear_view:
-        label=coords([torso(0,1.12+lift)])
-        if label and unit>55:
-            d.text(label[0],"6",anchor="mm",fill=trim,stroke_width=0)
+    # A rounded cross-section keeps the jersey visible in a side-on shot.
+    faces=[]
+    ring=np.linspace(0,2*math.pi,13)
+    for angle,next_angle in zip(ring,ring[1:]):
+        points=[]
+        for theta,y,half,depth in [(angle,shoulders,.203,.111),
+                                  (next_angle,shoulders,.203,.111),
+                                  (next_angle,waist,.140,.084),
+                                  (angle,waist,.140,.084)]:
+            points.append((half*math.cos(theta),y,tilt*(y-waist)+depth*math.sin(theta)))
+        world=np.asarray([point(v) for v in points])
+        distance=np.mean((world-cam.origin)@cam.forward)
+        highlight=.45*(1+math.cos((angle+next_angle)*.5-2.0))
+        color=tuple(round(int(shirt[k:k+2],16)*(1-highlight)+int(shirt_light[k:k+2],16)*highlight)
+                    for k in (1,3,5))
+        faces.append((distance,points,color))
+    for _,points,color in sorted(faces,key=lambda row:row[0],reverse=True):
+        poly(points,color)
+    collar=torso(0,shoulders-.02)
+    oval((collar[0],collar[1],collar[2]+(.085 if not rear_view else -.085)),.076,.033,trim)
+    if runner and rear_view and abs(cam.forward[2])>.40:
+        badge=torso(0,1.12+lift)
+        mark=coords([(badge[0],badge[1],badge[2]-.116)])
+        if mark and unit>55:
+            from PIL import ImageFont
+            fontsize=max(8,round(unit*.20))
+            d.text(mark[0],"6",font=ImageFont.load_default(size=fontsize),anchor="mm",fill=trim)
     for side in (-1,1):
         swing=.31*gait*math.sin(phase+side*math.pi/2)
         reach=.16-.07*glance if keeper else .09+.13*strike if runner else -.07

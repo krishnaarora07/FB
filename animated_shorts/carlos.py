@@ -1,6 +1,7 @@
 """Original animated reconstruction of the 1997 Roberto Carlos free kick."""
 import math
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -22,7 +23,7 @@ READ = [
     (2.51,4.73,"And somehow, he scored.",1.02),
     (5.05,8.35,"Lyon, nineteen ninety-seven. Brazil against France.",1.03),
     (8.56,11.68,"Roberto Carlos has a free kick from thirty-five meters.",1.02),
-    (11.90,14.76,"Four French players block the direct route.",.99),
+    (11.90,14.76,"The French wall blocks the direct route.",.99),
     (15.04,17.69,"So he goes around the wall.",.98),
     (18.04,20.60,"Watch the outside of his left boot.",1.0),
     (22.44,25.00,"Past the wall. Still going wide.",1.0),
@@ -197,11 +198,14 @@ def tactical(t,shot):
     title(d,"INITIAL DIRECTION",.208,F_SMALL,"#e5a192")
     return im
 
-def cues():
+def cues(actual_ends=None):
     out=[]
     for a,b,line,_ in READ:
+        if actual_ends is not None:
+            b=actual_ends[round(a,2)]
         words=line.split()
-        weights=[len(w)+2 for w in words]
+        weights=[1.2+len(re.findall(r"[aeiouy]+",w.lower()))*.63+len(w)*.09+
+                 (.20 if w.endswith((",",".","?")) else 0) for w in words]
         ticks=np.r_[0,np.cumsum(weights)/sum(weights)]*(b-a)+a
         for i in range(0,len(words),3):
             out.append((ticks[i],ticks[min(i+3,len(words))]," ".join(words[i:i+3])))
@@ -245,6 +249,8 @@ def frame(t,subs):
     elif shot=="finish" and t>27.28:
         hit=scene.ease(t,27.28,27.60)
         title(d,"INSIDE THE POST",.196+.012*(1-hit),F_LABEL,GOLD)
+    elif shot=="contact" and t>=21.89:
+        title(d,"OUTSIDE OF THE BOOT",.219,F_LABEL,GOLD)
     elif shot=="keeper":
         title(d,"FABIEN BARTHEZ",.20,F_LABEL)
     active=next((word for begin,end,word in subs if begin<=t<end),"")
@@ -309,7 +315,11 @@ def main(output):
         voice_script=voice_script[:voice_script.index("READ = ")]+"READ = "+repr(READ)+"\n"+voice_script[voice_script.index("def ffmpeg"):]
         script=folder/"voice.py"
         script.write_text(voice_script,encoding="utf-8")
-        run(sys.executable,str(script),voice)
+        result=subprocess.run([sys.executable,str(script),voice],check=True,
+                              capture_output=True,text=True,encoding="utf-8",errors="replace")
+        print(result.stdout,flush=True)
+        ends={float(a):float(b) for a,b in re.findall(r"(?m)^(\d+\.\d+) to (\d+\.\d+) \|",result.stdout)}
+        subs=cues(ends)
         fx_script=(RIG/"effects.py").read_text(encoding="utf-8")
         for old,new in [("28.27","22.16"),("29.05","27.33"),("29.0","27.37"),("28.9","27.22"),("29.24","27.52")]:
             fx_script=fx_script.replace(old,new)
