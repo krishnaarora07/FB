@@ -33,7 +33,7 @@ READ = [
     (36.50,39.68,"Go back to the first frame. Would you dive now?",1.0),
 ]
 SHOTS = (
-    (0,2.5,"hook"),(2.5,5,"hook-net"),(5,8.5,"wide"),(8.5,11.9,"face"),
+    (0,.57,"cold-strike"),(.57,2.5,"hook"),(2.5,5,"hook-net"),(5,8.5,"wide"),(8.5,11.9,"face"),
     (11.9,15,"wall"),(15,18,"aim"),(18,20.95,"run"),(20.95,22.30,"contact"),
     (22.30,26.75,"fly"),(26.75,28.8,"finish"),(28.8,32.5,"keeper"),
     (32.5,36.5,"diagram"),(36.5,40,"outro"),
@@ -45,16 +45,19 @@ POS0=np.array((0.,.123,-20.))
 CLOCK=0.
 LINEUP=((-1.3,-9.8),(-.56,-9.8),(.18,-9.8),(.92,-9.8))
 LOOKS={
+ "cold-strike":((2.0,.60,-20.86),(1.83,.56,-20.81),(0,.47,-20.15),530),
  "wide":((-10,4.4,-25),(-8,3.1,-24),(0,1,-9),440),
  "face":((1.6,1.18,-21.2),(1.35,1.25,-21.15),(-.28,1.20,-23.8),620),
  "wall":((4.1,1.53,-14.9),(3.0,1.45,-14.2),(.1,.96,-9.9),480),
- "aim":((.8,1.53,-24),(.69,1.43,-22),(4.8,.95,12),635),
+ "aim":((.55,1.55,-24.65),(.48,1.48,-24.05),(3.9,1.15,12),550),
  "run":((-4.6,1.58,-23.1),(-3.4,1.31,-21.2),(-.25,.85,-22),435),
  "contact":((2.33,.57,-20.93),(1.95,.49,-20.88),(.0,.40,-20.15),480),
  "keeper":((-4.3,1.43,11.75),(-3.63,1.43,12.4),(0.33,1.15,14.8),560),
 }
 
 def show_t(t,shot):
+    if shot=="cold-strike":
+        return 21.91+.51*t
     if shot=="hook":
         return 24.52+t*.75
     if shot=="hook-net":
@@ -235,8 +238,9 @@ def frame(t,subs):
             for start in (13,103,193,283):
                 d.arc((point[0]-radius,point[1]-radius,point[0]+radius,point[1]+radius),
                       start,start+54,fill=GOLD,width=max(1,round(S*1.5)))
+    if shot in ("cold-strike","hook"):
+        title(d,"HE AIMED WIDE",.182,F_BIG,GOLD)
     if shot=="hook":
-        title(d,"HE AIMED WIDE",.20,F_BIG,GOLD)
         camera=look(shot,(t-a)/(b-a))
         visual=show_t(t,shot)
         start=flight(visual)
@@ -355,7 +359,7 @@ def main(output):
             fx_script=fx_script.replace(old,new)
         a=fx_script.index("for at,strength,pan")
         b=fx_script.index("x=np.arange(round(.45*RATE))")
-        impacts = "for at in [18.4,19.12,19.74,20.40,20.98,21.54,21.94]:\n    impact(at,.066,-.23)\nimpact(22.16,.20,-.05)\nimpact(27.33,.13,0)\n"
+        impacts = "impact(.45,.16,-.12)\nfor at in [18.4,19.12,19.74,20.40,20.98,21.54,21.94]:\n    impact(at,.066,-.23)\nimpact(22.16,.20,-.05)\nimpact(27.33,.13,0)\n"
         fx_script=fx_script[:a]+impacts+fx_script[b:]
         script=folder/"effects.py"
         script.write_text(fx_script,encoding="utf-8")

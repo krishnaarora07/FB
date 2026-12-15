@@ -1,4 +1,4 @@
-name: Review the Roberto Carlos Short, revision four
+name: Review the Roberto Carlos Short, final cut
 on:
   push:
     branches: [animated-carlos-review]
