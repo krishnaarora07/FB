@@ -1,0 +1,90 @@
+name: Publish the approved Roberto Carlos Short
+on:
+  push:
+    branches: [animated-carlos-review]
+    paths: [.github/workflows/publish-carlos-approved.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: animated-carlos-public-upload
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PYTHONPATH: src
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Download the reviewed render
+        uses: actions/download-artifact@v4
+        with:
+          name: animated-003-carlos
+          path: animated-output
+          run-id: 49502056483
+          github-token: ${{ github.token }}
+      - name: Install upload dependencies
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
+          python -m pip install google-api-python-client google-auth google-auth-oauthlib
+      - name: Confirm review artifact passes validation
+        run: python animated_shorts/pipeline.py validate --video animated-output/short.mp4
+      - name: Publish and verify public visibility
+        if: github.run_attempt == 1
+        env:
+          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+          YOUTUBE_UPLOAD_PRIVACY_STATUS: public
+        run: |
+          umask 077
+          export YOUTUBE_TOKEN_FILE="$RUNNER_TEMP/animated-youtube-token.json"
+          test -n "$YOUTUBE_TOKEN_JSON"
+          printf '%s' "$YOUTUBE_TOKEN_JSON" > "$YOUTUBE_TOKEN_FILE"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from google.auth.transport.requests import Request
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          from football_pipeline.config import Settings
+          from football_pipeline.models import TopicPackage
+          from football_pipeline.youtube_upload import SCOPES, YouTubeUploader
+
+          settings = Settings.from_env()
+          creds = Credentials.from_authorized_user_file(str(settings.youtube_token_file), SCOPES)
+          if not creds.valid:
+              creds.refresh(Request())
+          yt = build("youtube", "v3", credentials=creds, cache_discovery=False)
+          channels = yt.channels().list(part="snippet,contentDetails", mine=True).execute()["items"]
+          if len(channels) != 1:
+              raise RuntimeError("Expected one configured YouTube channel")
+          channel = channels[0]
+          print("Using YouTube channel:", channel["snippet"]["title"], channel["id"], flush=True)
+          playlist = channel["contentDetails"]["relatedPlaylists"]["uploads"]
+          title = "This Roberto Carlos Free Kick Looked Wide #Shorts"
+          items = yt.playlistItems().list(part="snippet", playlistId=playlist, maxResults=50).execute()["items"]
+          matches = [i["snippet"]["resourceId"]["videoId"] for i in items if i["snippet"]["title"] == title]
+          if len(matches) > 1:
+              raise RuntimeError("Multiple uploads match the episode title")
+          if matches:
+              video_id = matches[0]
+          else:
+              episode = Path("animated_shorts/queue/003-carlos.json")
+              topic = TopicPackage.from_dict(json.loads(episode.read_text(encoding="utf-8")))
+              video_id, _ = YouTubeUploader(settings).upload(Path("animated-output/short.mp4"), topic)
+              print("Upload accepted:", video_id, flush=True)
+          video = yt.videos().list(part="status,snippet", id=video_id).execute()["items"][0]
+          if video["status"]["privacyStatus"] != "public":
+              yt.videos().update(part="status", body={"id":video_id,"status":{"privacyStatus":"public","selfDeclaredMadeForKids":False}}).execute()
+              video = yt.videos().list(part="status,snippet", id=video_id).execute()["items"][0]
+          if video["status"]["privacyStatus"] != "public":
+              raise RuntimeError("YouTube has not confirmed public visibility")
+          print("PUBLIC_VIDEO_ID=" + video_id)
+          print("PUBLISHED_AT=" + video["snippet"]["publishedAt"])
+          print("https://www.youtube.com/watch?v=" + video_id)
+          PY
