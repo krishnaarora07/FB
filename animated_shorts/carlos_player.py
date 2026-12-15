@@ -3,7 +3,7 @@ import math
 import numpy as np
 
 
-def draw_player(d, cam, x, z, role, t, shot, velocity, scale_factor):
+def draw_player(d, cam, x, z, role, t, shot, velocity):
     """Draw a shaded player with match kit and a left-foot strike pose."""
     runner = role == "taker"
     keeper = role == "keeper"
@@ -21,13 +21,13 @@ def draw_player(d, cam, x, z, role, t, shot, velocity, scale_factor):
     strike = max(0.,1.-abs(t-22.15)/.34) if runner else 0.
     recoil = max(0.,1.-abs(t-22.43)/.33) if runner else 0.
     wall_brace = max(0.,1.-abs(t-22.98)/.46) if defender else 0.
-    lift = .028*math.sin(phase*2)*gait + .13*wall_brace
+    lift = .034*math.sin(phase*2)*gait + .11*wall_brace
     tilt = .20*gait+.15*recoil if runner else -.015
+    glance = (1-math.exp(-max(0,t-26.5)*4)) if keeper else 0.
     blindside = cam.origin[2] < z
     # The shooter faces the goal, the wall and keeper face the shooter.
     forward = 1 if runner else -1
     rear_view = blindside if runner else not blindside
-    axis = cam.right
     def point(v):
         a,b,c=v
         return (x+a,b,z+forward*c)
@@ -64,9 +64,13 @@ def draw_player(d, cam, x, z, role, t, shot, velocity, scale_factor):
         stride=.39*gait*math.sin(angle)
         foot_y=.063+.24*gait*max(0,math.cos(angle))+.13*wall_brace
         foot_z=stride
+        plant = max(0.,1.-abs(t-22.15)/.27) if runner else 0.
         if side<0 and strike:
-            foot_z=(1-strike)*foot_z+strike*.27
+            foot_z=(1-strike)*foot_z+strike*.29
             foot_y=(1-strike)*foot_y+strike*.105
+        elif side>0 and plant:
+            foot_z=(1-plant)*foot_z+plant*.04
+            foot_y=(1-plant)*foot_y+plant*.056
         knee=(side*.095,max(.43,.47+.32*foot_y),.5*foot_z+.085)
         hip=(side*.103,.87+lift,0)
         ankle=(side*.12,foot_y,foot_z)
@@ -89,7 +93,7 @@ def draw_player(d, cam, x, z, role, t, shot, velocity, scale_factor):
             d.text(label[0],"6",anchor="mm",fill=trim,stroke_width=0)
     for side in (-1,1):
         swing=.31*gait*math.sin(phase+side*math.pi/2)
-        reach=.22 if keeper else .09 if runner else -.07
+        reach=.16-.07*glance if keeper else .09+.13*strike if runner else -.07
         shoulder=torso(side*.192,shoulders-.028)
         elbow=(side*(.245+reach*.45),1.055+lift+.115*gait,tilt*.22+swing)
         hand=(side*(.249+reach),.926+lift+.25*gait+.125*keeper,tilt*.37+1.15*swing+.10)
@@ -99,7 +103,7 @@ def draw_player(d, cam, x, z, role, t, shot, velocity, scale_factor):
         oval(hand,.046 if not keeper else .072,.055,skin_light if not keeper else "#ddd6c0")
     neck=(0,shoulders+.052,tilt*.48)
     oval(neck,.072,.089,skin)
-    head=(0,shoulders+.198,tilt*.62)
+    head=(.075*glance,shoulders+.198,tilt*.62)
     oval(head,.124,.151,skin,ink)
     if rear_view:
         if not keeper:
@@ -110,6 +114,6 @@ def draw_player(d, cam, x, z, role, t, shot, velocity, scale_factor):
             oval((-.005,head[1]+.083,head[2]),.116,.073,"#292631")
         if unit>60:
             for side in (-1,1):
-                oval((side*.045,head[1]+.012,head[2]+.058),.015,.012,"#2d2528")
+                oval((side*.045+.10*glance,head[1]+.012,head[2]+.058),.015,.012,"#2d2528")
                 limb([(side*.069,head[1]+.042,head[2]+.05),(side*.025,head[1]+.048,head[2]+.063)],.014,"#49332c")
             limb([(-.032,head[1]-.065,head[2]+.058),(.036,head[1]-.065,head[2]+.058)],.013,"#69443c")

@@ -7,25 +7,25 @@ import sys
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
 RIG = HERE / "penalty_pass"
 sys.path.insert(0, str(RIG))
-os.environ.setdefault("PASS_RENDER_SCALE", "1.5")
+os.environ.setdefault("PASS_RENDER_SCALE", "2")
 import picture_v2 as picture
 import render as scene
 from carlos_player import draw_player
 
 READ = [
-    (.12,2.32,"This free kick looks miles wide.",.95),
-    (2.51,4.73,"Freeze it here. Would you dive?",1.02),
+    (.12,2.32,"He aimed outside the goal.",.95),
+    (2.51,4.73,"And somehow, he scored.",1.02),
     (5.05,8.35,"Lyon, nineteen ninety-seven. Brazil against France.",1.03),
     (8.56,11.68,"Roberto Carlos has a free kick from thirty-five meters.",1.02),
-    (11.90,14.76,"The wall blocks the direct route to goal.",.99),
-    (15.04,17.69,"So he aims outside the far post.",.98),
+    (11.90,14.76,"Four French players block the direct route.",.99),
+    (15.04,17.69,"So he goes around the wall.",.98),
     (18.04,20.60,"Watch the outside of his left boot.",1.0),
-    (22.44,25.00,"It goes around the wall. Still wide.",1.0),
+    (22.44,25.00,"Past the wall. Still going wide.",1.0),
     (26.30,28.72,"Then it bends back inside the post.",.98),
     (29.36,32.39,"Fabien Barthez barely moves.",.97),
     (32.53,36.36,"The spin pushes the ball sideways through the air.",.99),
@@ -101,8 +101,42 @@ def look(shot,u):
     a,b,target,focal=LOOKS[shot]
     return scene.Camera(tuple(scene.mix(np.array(a),np.array(b),scene.smooth(u))),target,focal*scene.SCALE)
 
+def animated_ball(draw,cam,x,y,z,t):
+    t=show_t(t,shot_at(CLOCK)[2])
+    center=np.array([x,y,z])
+    points,depth=cam.project([center])
+    if depth[0]<=.43:
+        return
+    radius=min(94*S,cam.focal*.14/depth[0])
+    if radius<4.3:
+        scene.ellipse(draw,points[0],(radius,radius),WHITE,INK,1)
+        return
+    scene.ellipse(draw,points[0],(radius,radius),"#857c79",INK,max(1,round(.08*radius)))
+    angle=max(0,t-KICK)*15
+    cs,sn=math.cos(angle),math.sin(angle)
+    rotation=np.array([[cs,0,-sn],[0,1,0],[sn,0,cs]])
+    toward=cam.origin-center
+    for panel,normal,color in scene.FOOTBALL:
+        n=normal@rotation
+        if n@toward<=0:
+            continue
+        coords,_=cam.project(panel@rotation+center)
+        path=[tuple(v) for v in coords]
+        draw.polygon(path,fill=scene.shade(color,.77+.26*max(0,n@np.array([-.42,.80,-.42]))))
+        draw.line(path+[path[0]],fill="#665c61",width=1)
+    if 0<t-KICK<.22 and shot_at(CLOCK)[2]=="contact":
+        elapsed=t-KICK
+        for i in range(12):
+            theta=.53*i
+            coords,depth=cam.project([(.72*math.cos(theta)*elapsed,
+                                      .02+.46*elapsed-1.9*elapsed**2,
+                                      -20+.88*math.sin(theta)*elapsed)])
+            if depth[0]>.43:
+                radius=max(1,cam.focal/depth[0]*.009)
+                scene.ellipse(draw,coords[0],(radius,radius*.75),"#a69d70")
+
 def actor(draw,cam,x,z,role,t,shot,ball,velocity):
-    draw_player(draw,cam,x,z,role,show_t(t,shot),shot,velocity,scene.SCALE)
+    draw_player(draw,cam,x,z,role,show_t(t,shot),shot,velocity)
 
 W,H=scene.W,scene.H
 S=scene.SCALE
@@ -193,14 +227,14 @@ def frame(t,subs):
                        width=max(1,round((1+k*.08)*S)))
         if shot=="hook-net":
             point=coords[-1]
-            radius=(17+2*math.sin(t*5))*S
+            radius=(20+2*math.sin(t*5))*S
             for start in (13,103,193,283):
                 d.arc((point[0]-radius,point[1]-radius,point[0]+radius,point[1]+radius),
                       start,start+54,fill=GOLD,width=max(1,round(S*1.5)))
     if shot=="hook":
-        title(d,"GOING WIDE?",.20,F_BIG,GOLD)
+        title(d,"HE AIMED WIDE",.20,F_BIG,GOLD)
     elif shot=="hook-net":
-        title(d,"WOULD YOU DIVE?",.214,F_LABEL,GOLD)
+        title(d,"HOW DID IT GO IN?",.214,F_LABEL,GOLD)
     elif shot=="wide":
         title(d,"LYON  /  1997",.21,F_BIG)
         title(d,"FRANCE  vs  BRAZIL",.252,F_LABEL,GOLD)
@@ -217,16 +251,45 @@ def frame(t,subs):
     caption(d,active)
     return image
 
+def backdrop(image,cam,shot,t):
+    graded=picture.picture_backdrop(image,cam,shot,t)
+    if shot in ("face","contact","keeper","wall"):
+        diffused=graded.filter(ImageFilter.GaussianBlur(1.7*S))
+        return Image.composite(diffused,graded,picture.HORIZON_LENS)
+    return graded
+
+
 def init():
     scene.look,scene.build_cast,scene.ball_position=look,cast,ball_position
-    scene.character,scene.ball=actor,picture.ball
+    scene.character,scene.ball=actor,animated_ball
     scene.draw_stadium,scene.cast_stadium_shadows=picture.stadium,picture.turf
     scene.SKY=np.asarray(picture.SKY_ASSET)
-    scene.PICTURE_BACKDROP=picture.picture_backdrop
+    scene.PICTURE_BACKDROP=backdrop
     scene.goal=lambda d,cam,t: picture.net(d,cam,29.05+show_t(t,shot_at(CLOCK)[2])-END)
 
 def run(*args):
     subprocess.run(args,check=True)
+
+def enrich_effects(path):
+    from scipy.io import wavfile
+    from scipy.signal import butter, sosfilt
+    rate,pcm=wavfile.read(path)
+    data=pcm.astype(np.float64)/32768
+    t=np.arange(len(data))/rate
+    bed=np.zeros(len(t))
+    for start,note,length,gain in [(0,55,4.6,.032),(5,49,7,.027),(12,55,8,.024),
+                                   (18,65.4,4.2,.023),(28.8,55,8,.025),(35.5,73.4,4.4,.016)]:
+        u=np.clip((t-start)/length,0,1)
+        envelope=np.sin(math.pi*u)**1.7
+        bed+=gain*envelope*(np.sin(2*math.pi*note*t)+.38*np.sin(2*math.pi*note*2.01*t))
+    rng=np.random.default_rng(1997)
+    swish=sosfilt(butter(2,[260,1900],fs=rate,btype="bandpass",output="sos"),rng.normal(0,1,len(t)))
+    swish*=.083*np.exp(-((t-25.91)/.77)**2)+.046*np.exp(-((t-22.41)/.24)**2)
+    spread=np.clip((t-22.2)/5,.12,.93)
+    data[:,0]+=bed+swish*(1-spread)
+    data[:,1]+=bed+swish*spread
+    wavfile.write(path,rate,np.int16(np.clip(data,-.99,.99)*32767))
+
 
 def main(output):
     init()
@@ -257,6 +320,7 @@ def main(output):
         script=folder/"effects.py"
         script.write_text(fx_script,encoding="utf-8")
         run(sys.executable,str(script),effects)
+        enrich_effects(effects)
         cmd=["ffmpeg","-v","error","-y","-f","rawvideo","-pix_fmt","rgb24","-s",
              f"{scene.W}x{scene.H}","-r","30","-i","-","-vf","scale=1080:1920:flags=lanczos",
              "-c:v","libx264","-preset","veryfast","-crf","19","-pix_fmt","yuv420p",picture_file]
