@@ -1,0 +1,70 @@
+name: Review the Roberto Carlos Short
+on:
+  push:
+    branches: [animated-carlos-review]
+    paths: [.github/workflows/review-carlos.yml]
+permissions:
+  contents: read
+concurrency:
+  group: animated-carlos-review
+  cancel-in-progress: false
+jobs:
+  animated-short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUNBUFFERED: '1'
+      PYTHONPATH: src
+      ANIMATED_VOICE_MODELS: ${{ github.workspace }}/.animated-models
+      EPISODE_INPUT: 003-carlos
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Choose episode
+        id: episode
+        run: |
+          id=$(python animated_shorts/pipeline.py select ${EPISODE_INPUT:+--episode "$EPISODE_INPUT"})
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          if [ -z "$id" ]; then
+            echo "The animated episode queue is empty." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Install animation dependencies
+        if: steps.episode.outputs.id != ''
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install -r animated_shorts/requirements.txt
+      - name: Cache the voice model
+        if: steps.episode.outputs.id != ''
+        uses: actions/cache@v4
+        with:
+          path: .animated-models
+          key: kokoro-animated-v1.0
+      - name: Download voice model
+        if: steps.episode.outputs.id != ''
+        run: |
+          mkdir -p "$ANIMATED_VOICE_MODELS"
+          base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          for pair in kokoro-v1.0.onnx:kokoro.onnx voices-v1.0.bin:voices.bin; do
+            target="$ANIMATED_VOICE_MODELS/${pair#*:}"
+            if [ ! -s "$target" ]; then
+              curl --fail --silent --show-error --location --retry 3 --max-time 240 "$base/${pair%:*}" -o "$target.tmp"
+              mv "$target.tmp" "$target"
+            fi
+          done
+      - name: Render and validate
+        if: steps.episode.outputs.id != ''
+        env:
+          EPISODE: ${{ steps.episode.outputs.id }}
+        run: python animated_shorts/pipeline.py render --episode "$EPISODE"
+      - name: Save review copy
+        if: steps.episode.outputs.id != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: animated-${{ steps.episode.outputs.id }}
+          path: animated-output/short.mp4
+          if-no-files-found: error
