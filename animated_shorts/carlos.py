@@ -24,7 +24,7 @@ READ = [
     (5.05,8.35,"Lyon, nineteen ninety-seven. Brazil against France.",1.03),
     (8.56,11.68,"Roberto Carlos has a free kick from thirty-five meters.",1.02),
     (11.90,14.76,"The French wall blocks the direct route.",.99),
-    (15.04,17.69,"So he goes around the wall.",.98),
+    (15.04,17.69,"He picks an ad board beyond the post.",.98),
     (18.04,20.60,"Watch the outside of his left boot.",1.0),
     (22.44,25.00,"Past the wall. Still going wide.",1.0),
     (26.30,28.72,"Then it bends back inside the post.",.98),
@@ -48,7 +48,7 @@ LOOKS={
  "wide":((-10,4.4,-25),(-8,3.1,-24),(0,1,-9),440),
  "face":((1.6,1.18,-21.2),(1.35,1.25,-21.15),(-.28,1.20,-23.8),620),
  "wall":((4.1,1.53,-14.9),(3.0,1.45,-14.2),(.1,.96,-9.9),480),
- "aim":((.8,1.53,-24),(.69,1.43,-22),(3.5,.95,12),635),
+ "aim":((.8,1.53,-24),(.69,1.43,-22),(4.8,.95,12),635),
  "run":((-4.6,1.58,-23.1),(-3.4,1.31,-21.2),(-.25,.85,-22),435),
  "contact":((2.33,.57,-20.93),(1.95,.49,-20.88),(.0,.40,-20.15),480),
  "keeper":((-4.3,1.43,11.75),(-3.63,1.43,12.4),(0.33,1.15,14.8),560),
@@ -237,6 +237,18 @@ def frame(t,subs):
                       start,start+54,fill=GOLD,width=max(1,round(S*1.5)))
     if shot=="hook":
         title(d,"HE AIMED WIDE",.20,F_BIG,GOLD)
+        camera=look(shot,(t-a)/(b-a))
+        visual=show_t(t,shot)
+        start=flight(visual)
+        velocity=(flight(visual+.025)-start)/.025
+        # The dotted line shows the direction a viewer sees at this instant.
+        if velocity[2]>.1:
+            vector=velocity*((15-start[2])/velocity[2])
+            vector[1]=.1
+            for i in range(2,14,2):
+                q,dep=camera.project([start+vector*(i/15),start+vector*((i+.78)/15)])
+                if min(dep)>.45:
+                    d.line(list(map(tuple,q)),fill=GOLD,width=max(1,round(S)))
     elif shot=="hook-net":
         title(d,"HOW DID IT GO IN?",.214,F_LABEL,GOLD)
     elif shot=="wide":
@@ -246,16 +258,34 @@ def frame(t,subs):
         title(d,"ROBERTO CARLOS",.218,F_LABEL,GOLD)
     elif shot=="aim":
         title(d,"35 METERS",.21,F_BIG,GOLD)
+        if t>=15.20:
+            camera=look(shot,(t-a)/(b-a))
+            points,depth=camera.project([(9.4,.85,17.2)])
+            px,py=points[0]
+            if depth[0]>0 and .12*W<px<.86*W:
+                span=(10+2*math.sin((t-15.2)*5))*S
+                d.line([(px-span,py),(px,py-span),(px+span,py),(px,py+span),(px-span,py)],
+                       fill=GOLD,width=max(1,round(S)))
+                d.line([(px,py+span),(px,py+35*S)],fill=GOLD,width=max(1,round(S)))
+                d.text((px,py+43*S),"AIM POINT",font=F_SMALL,anchor="mt",
+                       fill=GOLD,stroke_width=round(2*S),stroke_fill=INK)
     elif shot=="finish" and t>27.28:
         hit=scene.ease(t,27.28,27.60)
         title(d,"INSIDE THE POST",.196+.012*(1-hit),F_LABEL,GOLD)
     elif shot=="contact" and t>=21.89:
-        title(d,"OUTSIDE OF THE BOOT",.219,F_LABEL,GOLD)
+        title(d,"OUTSIDE OF THE BOOT",.151,F_LABEL,GOLD)
     elif shot=="keeper":
         title(d,"FABIEN BARTHEZ",.20,F_LABEL)
     active=next((word for begin,end,word in subs if begin<=t<end),"")
     caption(d,active)
     return image
+
+def stadium_with_board(draw,cam):
+    picture.stadium(draw,cam)
+    scene.poly(draw,cam,[(7.9,.04,17.2),(11,.04,17.2),(11,.98,17.2),(7.9,.98,17.2)],"#d79839")
+    scene.poly(draw,cam,[(8.0,.79,17.195),(10.9,.79,17.195),(10.9,.9,17.195),(8.0,.9,17.195)],"#f5d48a")
+    scene.line(draw,cam,[(8.21,.42,17.19),(10.7,.42,17.19)],"#805020",2)
+
 
 def backdrop(image,cam,shot,t):
     graded=picture.picture_backdrop(image,cam,shot,t)
@@ -268,7 +298,7 @@ def backdrop(image,cam,shot,t):
 def init():
     scene.look,scene.build_cast,scene.ball_position=look,cast,ball_position
     scene.character,scene.ball=actor,animated_ball
-    scene.draw_stadium,scene.cast_stadium_shadows=picture.stadium,picture.turf
+    scene.draw_stadium,scene.cast_stadium_shadows=stadium_with_board,picture.turf
     scene.SKY=np.asarray(picture.SKY_ASSET)
     scene.PICTURE_BACKDROP=backdrop
     scene.goal=lambda d,cam,t: picture.net(d,cam,29.05+show_t(t,shot_at(CLOCK)[2])-END)
