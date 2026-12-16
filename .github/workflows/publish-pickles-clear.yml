@@ -1,0 +1,46 @@
+name: Publish approved Pickles Short
+on:
+  push:
+    branches: [publish-pickles-clear]
+    paths: ['.github/workflows/publish-pickles-clear.yml']
+permissions:
+  contents: read
+concurrency: publish-pickles-clear
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat pickles-release/part-* > "$RUNNER_TEMP/pickles.mp4"
+          echo "de13066e65667da24e6e71c6779046399645b0c40962b6e25334ff24f9b02fd2  $RUNNER_TEMP/pickles.mp4" | sha256sum -c
+          python -m pip install --quiet google-api-python-client google-auth
+      - name: Publish and verify
+        env:
+          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+        run: |
+          python - <<'PY'
+          import json, os, time
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          from googleapiclient.http import MediaFileUpload
+          yt = build('youtube','v3',credentials=Credentials.from_authorized_user_info(json.loads(os.environ['YOUTUBE_TOKEN_JSON'])))
+          title = "His Dog Found the Stolen World Cup #Shorts"
+          playlist = yt.channels().list(part='contentDetails',mine=True).execute()['items'][0]['contentDetails']['relatedPlaylists']['uploads']
+          items = yt.playlistItems().list(part='snippet',playlistId=playlist,maxResults=50).execute()['items']
+          marker = 'Pickles | 1966 | reconstructed animation'
+          hits = [i['snippet']['resourceId']['videoId'] for i in items if i['snippet']['title']==title and marker in i['snippet']['description']]
+          if hits:
+              vid = hits[0]
+          else:
+              body = {'snippet':{'title':title,'description':"In 1966, a dog called Pickles discovered the missing World Cup trophy. His owner then had some explaining to do.\n\n"+marker,'categoryId':'17'},'status':{'privacyStatus':'public','selfDeclaredMadeForKids':False,'containsSyntheticMedia':True}}
+              vid = yt.videos().insert(part='snippet,status',body=body,media_body=MediaFileUpload(os.path.join(os.environ['RUNNER_TEMP'],'pickles.mp4'),mimetype='video/mp4',resumable=True)).execute()['id']
+          print('VIDEO_ID='+vid,flush=True)
+          for _ in range(45):
+              status = yt.videos().list(part='status',id=vid).execute()['items'][0]['status']
+              if status['uploadStatus'] in ('rejected','failed','deleted'): raise RuntimeError(status['uploadStatus'])
+              if status['privacyStatus']=='public' and status['uploadStatus']=='processed': break
+              time.sleep(8)
+          else: raise RuntimeError('Public processed status unconfirmed')
+          print('PUBLIC_URL=https://www.youtube.com/shorts/'+vid)
+          PY
