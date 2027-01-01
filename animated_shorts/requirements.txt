@@ -1,0 +1,8 @@
+kokoro-onnx==0.4.7
+numpy>=2.0,<2.5
+opencv-python-headless
+pillow
+scipy
+google-api-python-client
+google-auth
+google-auth-oauthlib
